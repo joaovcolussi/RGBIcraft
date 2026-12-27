@@ -1,0 +1,17 @@
+# Build
+bin/
+obj/
+dist/
+*.user
+.vs/
+
+# Runtime local
+settings.json
+*.log
+
+# Sistema
+Thumbs.db
+desktop.ini
+
+# Driver da MAXSUN (baixado por get-driver.ps1; não é redistribuído aqui)
+src/RGBIcraft/Resources/Driver/

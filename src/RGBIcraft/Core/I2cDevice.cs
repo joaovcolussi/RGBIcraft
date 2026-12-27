@@ -1,0 +1,250 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace RGBIcraft.Core;
+
+/// <summary>Resultado da leitura de identificação do MCU de iluminação.</summary>
+public sealed record ProbeResult(bool Valid, byte[] Raw, string Signature, string FirmwareLabel)
+{
+    public static ProbeResult Parse(byte[] raw)
+    {
+        var valid = raw.Length >= 16
+                    && raw[0] == (byte)'I' && raw[1] == (byte)'S' && raw[2] == (byte)'K'
+                    && raw[13] == (byte)'A' && raw[14] == (byte)'P';
+
+        var signature = raw.Length >= 7 ? Encoding.ASCII.GetString(raw, 0, 7).TrimEnd('\0') : string.Empty;
+        var firmware = raw.Length >= 13 ? Encoding.ASCII.GetString(raw, 7, 6).TrimEnd('\0') : string.Empty;
+        if (firmware.StartsWith("FW", StringComparison.Ordinal))
+        {
+            firmware = "FW " + firmware[2..];
+        }
+
+        return new ProbeResult(valid, raw, signature, firmware);
+    }
+}
+
+/// <summary>
+/// Acesso ao dispositivo I²C exposto pelo driver de ponte da Maxsun.
+/// Cada operação abre uma sessão periférica, troca os dados e fecha, seguindo
+/// o mesmo fluxo e os mesmos tempos do HAL oficial.
+/// </summary>
+public sealed class I2cDevice : IDisposable
+{
+    public const string DevicePath = @"\\.\NF_I2C_BUS_00_0X0043";
+
+    private const uint IoctlOpenPeripheral = 0x04001C00;
+    private const uint IoctlClosePeripheral = 0x04001C04;
+    private const int ProbeSize = 16;
+
+    private readonly SafeFileHandle _handle;
+    private bool _disposed;
+
+    private I2cDevice(SafeFileHandle handle)
+    {
+        _handle = handle;
+    }
+
+    public static I2cDevice Open()
+    {
+        var handle = NativeMethods.CreateFileW(
+            DevicePath,
+            NativeMethods.GenericRead | NativeMethods.GenericWrite,
+            0,
+            IntPtr.Zero,
+            NativeMethods.OpenExisting,
+            NativeMethods.FileFlagOverlapped,
+            IntPtr.Zero);
+
+        if (handle.IsInvalid)
+        {
+            var error = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            throw new Win32Exception(error, $"Não foi possível abrir {DevicePath}: {new Win32Exception(error).Message}");
+        }
+
+        return new I2cDevice(handle);
+    }
+
+    public static bool IsNotFound(Win32Exception error)
+    {
+        return error.NativeErrorCode is NativeMethods.ErrorFileNotFound or NativeMethods.ErrorPathNotFound;
+    }
+
+    public ProbeResult Probe()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        using var session = Peripheral.Open(this);
+        session.Write([0x00]);
+        Thread.Sleep(100);
+        var response = new byte[ProbeSize];
+        session.Read(response);
+        return ProbeResult.Parse(response);
+    }
+
+    public void WriteFrame(byte[] frame)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        using var session = Peripheral.Open(this);
+        session.Write(frame);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _handle.Dispose();
+    }
+
+    private sealed class Peripheral : IDisposable
+    {
+        private readonly I2cDevice _device;
+        private readonly SafeWaitHandle _event;
+        private NativeOverlapped _overlapped;
+        private bool _closed;
+
+        private Peripheral(I2cDevice device, SafeWaitHandle waitHandle, IntPtr rawEvent)
+        {
+            _device = device;
+            _event = waitHandle;
+            _overlapped = new NativeOverlapped { EventHandle = rawEvent };
+        }
+
+        public static Peripheral Open(I2cDevice device)
+        {
+            var rawEvent = NativeMethods.CreateEventW(IntPtr.Zero, true, false, null);
+            if (rawEvent == IntPtr.Zero)
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Não foi possível criar o evento de E/S.");
+            }
+
+            var waitHandle = new SafeWaitHandle(rawEvent, ownsHandle: true);
+            var session = new Peripheral(device, waitHandle, rawEvent);
+            try
+            {
+                session.Ioctl(IoctlOpenPeripheral);
+                return session;
+            }
+            catch
+            {
+                session.Dispose();
+                throw;
+            }
+        }
+
+        public void Write(byte[] data)
+        {
+            Prepare();
+            var started = NativeMethods.WriteFile(
+                _device._handle,
+                data,
+                (uint)data.Length,
+                out _,
+                ref _overlapped);
+            var error = started ? 0 : Marshal.GetLastWin32Error();
+
+            // O HAL oficial aguarda 50 ms após iniciar a escrita para dar tempo
+            // ao barramento SPB/I²C e ao MCU de consumirem o quadro completo.
+            Thread.Sleep(50);
+
+            var written = Await(started, error);
+            if (written != (uint)data.Length)
+            {
+                throw new IOException($"Escrita incompleta no controlador: {written}/{data.Length} bytes.");
+            }
+        }
+
+        public void Read(byte[] buffer)
+        {
+            Prepare();
+            var started = NativeMethods.ReadFile(
+                _device._handle,
+                buffer,
+                (uint)buffer.Length,
+                out _,
+                ref _overlapped);
+            var error = started ? 0 : Marshal.GetLastWin32Error();
+            var read = Await(started, error);
+            if (read != (uint)buffer.Length)
+            {
+                throw new IOException($"Leitura incompleta do controlador: {read}/{buffer.Length} bytes.");
+            }
+        }
+
+        private void Ioctl(uint code)
+        {
+            Prepare();
+            var started = NativeMethods.DeviceIoControl(
+                _device._handle,
+                code,
+                IntPtr.Zero,
+                0,
+                IntPtr.Zero,
+                0,
+                out _,
+                ref _overlapped);
+            var error = started ? 0 : Marshal.GetLastWin32Error();
+            Await(started, error);
+        }
+
+        private void Prepare()
+        {
+            NativeMethods.ResetEvent(_event.DangerousGetHandle());
+            _overlapped.InternalLow = IntPtr.Zero;
+            _overlapped.InternalHigh = IntPtr.Zero;
+            _overlapped.OffsetLow = 0;
+            _overlapped.OffsetHigh = 0;
+            _overlapped.EventHandle = _event.DangerousGetHandle();
+        }
+
+        private uint Await(bool started, int immediateError)
+        {
+            if (!started && immediateError != NativeMethods.ErrorIoPending)
+            {
+                throw new Win32Exception(immediateError);
+            }
+
+            if (!NativeMethods.GetOverlappedResult(_device._handle, ref _overlapped, out var transferred, true))
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            return transferred;
+        }
+
+        private void Close()
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            _closed = true;
+            try
+            {
+                Ioctl(IoctlClosePeripheral);
+            }
+            finally
+            {
+                _event.Dispose();
+            }
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Close();
+            }
+            catch
+            {
+                // Em encerramento ou falha de E/S não há muito o que fazer aqui.
+            }
+        }
+    }
+}
