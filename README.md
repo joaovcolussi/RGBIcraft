@@ -20,7 +20,7 @@ O app carrega o driver oficial de ponte I²C da MAXSUN só enquanto está aberto
 
 ## Uso rápido
 
-1. Execute **`dist\RGBIcraft.exe`**. O Windows vai pedir permissão de administrador — é necessário porque apenas administradores podem carregar o driver de ponte.
+1. Gere o app com [`.\build.ps1`](#compilar-do-zero) e execute **`dist\RGBIcraft.exe`**. O Windows vai pedir permissão de administrador — é necessário porque apenas administradores podem carregar o driver de ponte.
 2. Na primeira execução o app já vem com **vermelho sólido (`#FF0000`) em 100%**, além de **Iniciar com o Windows** e **Manter na bandeja** ativados.
 3. Escolha um efeito, mexa nas cores, brilho ou velocidade. Tudo é aplicado na placa na hora.
 4. Para fechar de vez, use **Encerrar** na barra lateral ou **Sair** no menu do ícone da bandeja. O driver temporário é removido nesse momento.
@@ -49,7 +49,7 @@ O app carrega o driver oficial de ponte I²C da MAXSUN só enquanto está aberto
 
 - **Brilho** multiplica a intensidade de qualquer efeito (0% apaga os LEDs sem desligar o efeito).
 - **Velocidade** só vale para efeitos animados; nos estáticos o controle fica desabilitado.
-- Efeitos **estáticos** não precisam de atualizações contínuas: a placa mantém o último quadro mesmo depois que o app fecha, até o próximo comando ou ciclo de energia.
+- Efeitos **estáticos** não precisam de atualizações contínuas: a placa mantém o último quadro mesmo depois que o app fecha, até o próximo comando ou ciclo de energia. Com o app aberto, o quadro é reenviado a cada 2 s no primeiro minuto e depois a cada 30 s, porque a placa pode ignorar os primeiros quadros logo após ligar.
 - Efeitos **animados** precisam do app aberto (visível ou na bandeja) para gerar os quadros a ~20 fps.
 - A prévia é ilustrativa: o contorno da placa mostra os 30 LEDs na ordem em que o controlador os recebe, não um mapa físico exato da luminária.
 
@@ -59,13 +59,13 @@ Medições feitas na máquina de teste com o executável final (Windows 11, proc
 
 | Situação | CPU | Memória (working set) |
 |---|---|---|
-| Vermelho fixo, janela oculta na bandeja | **0 ms em 8 s** (0%) | **~10 MB** |
+| Vermelho fixo, janela oculta na bandeja (medido na 1.0.0) | **0 ms em 8 s** (0%) | **~10 MB** |
 | Arco-íris animado, janela oculta na bandeja | ~0,6% de um núcleo | ~10–20 MB |
 | Arco-íris animado, janela aberta | ~12–15% de um núcleo | ~100–170 MB |
 | App recém-aberto e parado no vermelho | ~0% após o primeiro quadro | conforme o uso da interface |
 
 - A renderização é toda em GDI+ na CPU; o app não usa a GPU para desenhar a interface.
-- O trabalhador de luz só acorda quando há mudança de configuração (efeitos estáticos) ou a cada 50 ms (efeitos animados).
+- O trabalhador de luz só acorda quando há mudança de configuração ou reenvio periódico (efeitos estáticos) ou a cada 50 ms (efeitos animados).
 - A prévia só é redesenhada com a janela visível e para efeitos animados; na bandeja ela para.
 - Ao ocultar, o app coleta o lixo da interface e devolve as páginas físicas ao Windows; ao reabrir, elas são carregadas sob demanda.
 - Não há telemetria, atualizações automáticas nem acesso à internet.
@@ -84,6 +84,8 @@ Para conferir:
 schtasks /Query /TN RGBIcraft /XML
 ```
 
+> **Segurança:** a tarefa abre o executável como administrador sem pedir UAC. Se ele estiver em uma pasta que qualquer programa pode alterar (Área de Trabalho, Downloads), um malware poderia trocá-lo e ganhar esse privilégio. Prefira guardar o `RGBIcraft.exe` em `C:\Program Files\RGBIcraft` e abri-lo uma vez de lá.
+
 Para desligar, use o interruptor **Iniciar com o Windows** em **Ajustes** (o app apaga a tarefa). Se você mover o executável de pasta, abra-o uma vez no novo local: a tarefa é atualizada para o novo caminho.
 
 ## Como funciona (para curiosos)
@@ -93,7 +95,7 @@ Para desligar, use o interruptor **Iniciar com o Windows** em **Ajustes** (o app
 3. Faz uma leitura de identificação (`0x00` → resposta de 16 bytes). Só continua se a assinatura começar com `ISK` e terminar com `AP` — na sua placa: `ISK0002 · FW 0002`.
 4. Cada quadro tem **95 bytes**: cabeçalho `00 53 02 1E 00` + 30 LEDs em ordem **G, R, B**. A escrita segue o mesmo fluxo do HAL oficial: abre a sessão periférica, envia o quadro, aguarda 50 ms, fecha a sessão.
 5. Ao sair (ou se a conexão falhar), o app fecha o dispositivo, remove o pacote com `DiUninstallDriverW` e confere se ele sumiu. O dispositivo PnP original da Intel não é removido.
-6. Se o app for encerrado à força, o pacote pode ficar instalado; a próxima abertura o reutiliza e o remove ao encerrar. A trava de acesso é um arquivo com `DeleteOnClose`, então também é liberada automaticamente pelo Windows.
+6. Se o app for encerrado à força, o pacote pode ficar instalado; a próxima abertura o reutiliza e o remove ao encerrar. Se a placa parar de responder, ou se a conexão falhar no logon, o app refaz a sessão sozinho com esperas de 2 a 60 s. A trava de acesso é um arquivo com `DeleteOnClose`, então também é liberada automaticamente pelo Windows.
 
 Arquivos do app:
 
@@ -112,6 +114,7 @@ Arquivos do app:
 
 - **“Não foi possível conectar” / “Nenhum dispositivo I²C compatível…”** — confirme que a placa está bem encaixada e reconhecida no Gerenciador de Dispositivos; atualize o driver da Intel Arc e tente de novo. Feche outros utilitários de RGB.
 - **“Outro programa está usando o controlador de luz agora”** — feche o outro utilitário de RGB (ou uma instância antiga do RGBIcraft) e clique em **Tentar novamente**.
+- **A cor não muda ao ligar o PC** — atualize para a versão 1.0.1 ou mais recente; se continuar, confira o log.
 - **UAC negado** — o app precisa de administrador para publicar o driver temporário; autorize a elevação.
 - **O ícone sumiu da bandeja** — execute o `RGBIcraft.exe` novamente (ele mostra a janela existente) ou procure no “^” da bandeja.
 - **Resetar tudo** — saia pelo botão **Encerrar**, apague `%LOCALAPPDATA%\RGBIcraft\settings.json` e abra o app de novo.
@@ -126,15 +129,22 @@ Requisitos: Windows 10/11 x64, SDK do .NET 10 e PowerShell 5.1+.
 .\build.ps1
 ```
 
-O script confere os hashes SHA-256 dos três arquivos de driver embutidos e gera um único `dist\RGBIcraft.exe` (autocontido, ~47 MB, não precisa de .NET instalado no PC de destino). O projeto também compila normalmente pela IDE (Visual Studio 2022 com carga de trabalho .NET Desktop) abrindo `src\RGBIcraft\RGBIcraft.csproj`.
+Na primeira vez, o script chama `get-driver.ps1`, que baixa o driver da MAXSUN da origem e confere os hashes SHA-256 (o driver não é redistribuído aqui). Depois ele gera um único `dist\RGBIcraft.exe` (autocontido, ~47 MB, não precisa de .NET instalado no PC de destino). O projeto também compila normalmente pela IDE (Visual Studio 2022 com carga de trabalho .NET Desktop) abrindo `src\RGBIcraft\RGBIcraft.csproj`.
 
-> O driver oficial é de propriedade da MAXSUN e está incluído apenas para permitir o funcionamento do controle de luz desta placa. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para origem, hashes, assinatura e créditos.
+Testes do motor de luz (não precisam da placa nem do driver):
+
+```powershell
+dotnet test tests\RGBIcraft.Tests
+```
+
+> O driver oficial é de propriedade da MAXSUN. O executável gerado o embute; confira os direitos sobre ele antes de redistribuir o binário. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para origem, hashes, assinatura e créditos.
 
 ## Estrutura
 
 ```text
 RGBIcraft/
-├─ dist/RGBIcraft.exe              executável final (arquivo único, x64)
+├─ dist/RGBIcraft.exe              executável final (gerado, fora do Git)
+├─ get-driver.ps1                  baixa e confere o driver da MAXSUN
 ├─ build.ps1                       compila e publica em dist/
 ├─ src/RGBIcraft/
 │  ├─ Program.cs                   ponto de entrada, instância única, --tray/--show/--quit
@@ -150,6 +160,7 @@ RGBIcraft/
 │  │  └─ Log.cs                    log de diagnóstico
 │  ├─ UI/                          janela, páginas, tema e controles desenhados à mão
 │  └─ Resources/                   ícone e pacote de driver embutido
+├─ tests/RGBIcraft.Tests/          testes do motor de luz
 ├─ tools/generate_icon.py          gerador do ícone
 ├─ docs/screenshot.png             captura usada neste guia
 ├─ THIRD_PARTY_NOTICES.md

@@ -14,6 +14,15 @@ internal sealed class MainForm : Form
     private const string QuitEventName = @"Local\RGBIcraft-Quit";
     private const string ShowEventName = @"Local\RGBIcraft-Show";
 
+    private const int WmEndSession = 0x0016;
+    private const int WmPowerBroadcast = 0x0218;
+    private const int PbtApmResumeAutomatic = 0x0012;
+
+    // Uma falha isolada é repetida pelo próprio motor; só após várias seguidas
+    // a sessão inteira (driver e dispositivo) é refeita.
+    private const int FaultsBeforeReconnect = 5;
+    private static readonly int[] RetryDelaysSeconds = [2, 4, 8, 15, 30, 60, 60, 60];
+
     private readonly bool _startHidden;
     private readonly LightingSettings _settings;
     private readonly Sidebar _sidebar;
@@ -25,6 +34,7 @@ internal sealed class MainForm : Form
     private readonly WindowButton _closeButton;
     private readonly System.Windows.Forms.Timer _saveTimer;
     private readonly System.Windows.Forms.Timer _trimTimer;
+    private readonly System.Windows.Forms.Timer _retryTimer;
 
     private bool _allowVisible;
     private bool _runtimeInitialized;
@@ -35,6 +45,12 @@ internal sealed class MainForm : Form
     private bool _balloonShown;
     private int _currentPage;
     private EngineStatus _engineStatus = EngineStatus.Ok;
+
+    private int _retryAttempt;
+    private int _faultCount;
+    private DateTime _connectedAtUtc;
+    private Task<DriverSession>? _connectTask;
+    private Task? _teardownTask;
 
     private DriverSession? _session;
     private LightingEngine? _engine;
@@ -106,7 +122,7 @@ internal sealed class MainForm : Form
         {
             Location = new Point(256, 82),
         };
-        _connectView.RetryRequested += BeginConnect;
+        _connectView.RetryRequested += RetryNow;
         _connectView.ShowConnecting("Preparando o driver temporário…");
         Controls.Add(_connectView);
 
@@ -151,6 +167,9 @@ internal sealed class MainForm : Form
             _trimTimer.Stop();
             TrimMemoryWhenIdle();
         };
+
+        _retryTimer = new System.Windows.Forms.Timer();
+        _retryTimer.Tick += (_, _) => BeginConnect();
 
         ShowCurrentPage();
         UpdateHeaderForPage();
@@ -403,6 +422,7 @@ internal sealed class MainForm : Form
             return;
         }
 
+        _retryTimer.Stop();
         _connecting = true;
         _connected = false;
         _lightingPage.Visible = false;
@@ -416,6 +436,7 @@ internal sealed class MainForm : Form
 
         DriverSession? acquired = null;
         LightingEngine? newEngine = null;
+        Task<DriverSession>? connectTask = null;
         try
         {
             IProgress<string> progress = new Progress<string>(message =>
@@ -426,12 +447,17 @@ internal sealed class MainForm : Form
                 }
             });
 
-            acquired = await Task.Run(() => DriverSession.Acquire(message => progress.Report(message)));
-            if (_exiting)
+            connectTask = Task.Run(() => DriverSession.Acquire(message => progress.Report(message)));
+            _connectTask = connectTask;
+            acquired = await connectTask;
+            if (_exiting || _connectTask != connectTask)
             {
+                // O encerramento já assumiu (e limpou) esta sessão.
                 acquired.Cleanup();
                 return;
             }
+
+            _connectTask = null;
 
             newEngine = new LightingEngine(acquired.Device, _settings);
             newEngine.StatusChanged += OnEngineStatusChanged;
@@ -443,6 +469,8 @@ internal sealed class MainForm : Form
             newEngine = null;
 
             _engineStatus = EngineStatus.Ok;
+            _faultCount = 0;
+            _connectedAtUtc = DateTime.UtcNow;
             _engine.Start();
 
             _connected = true;
@@ -469,19 +497,149 @@ internal sealed class MainForm : Form
                 acquired.Cleanup();
             }
 
-            if (_exiting)
+            if (_exiting || (connectTask is not null && _connectTask != connectTask && _connectTask is not null))
             {
                 return;
             }
 
+            _connectTask = null;
             _connecting = false;
             _connected = false;
             var message = DescribeError(error);
             Log.Error("Falha ao conectar: " + message);
+            if (ScheduleRetry() is { } delay)
+            {
+                message += $"\n\nNova tentativa automática em {delay} s.";
+            }
+
             _sidebar.SetDevice("SEM CONEXÃO", Theme.Danger, "driver não carregado");
             SetTrayText("RGBIcraft — sem conexão");
             _connectView.ShowError(message);
             ShowCurrentPage();
+        }
+    }
+
+    private void RetryNow()
+    {
+        _retryAttempt = 0;
+        BeginConnect();
+    }
+
+    /// <summary>
+    /// Agenda outra conexão com espera crescente e devolve o atraso, ou null
+    /// quando as tentativas automáticas acabaram.
+    /// </summary>
+    private int? ScheduleRetry()
+    {
+        if (_exiting || _retryAttempt >= RetryDelaysSeconds.Length)
+        {
+            return null;
+        }
+
+        var delay = RetryDelaysSeconds[_retryAttempt++];
+        _retryTimer.Stop();
+        _retryTimer.Interval = delay * 1000;
+        _retryTimer.Start();
+        Log.Info($"Nova tentativa de conexão em {delay} s ({_retryAttempt}/{RetryDelaysSeconds.Length}).");
+        return delay;
+    }
+
+    /// <summary>Refaz a sessão quando o dispositivo deixou de responder.</summary>
+    private async void RecoverSession()
+    {
+        if (_connecting || _exiting || _session is null)
+        {
+            return;
+        }
+
+        Log.Warn("Dispositivo sem resposta; refazendo a sessão com o controlador.");
+        var engine = _engine;
+        var session = _session;
+        _engine = null;
+        _session = null;
+        _connecting = true;
+        _connected = false;
+        if (engine is not null)
+        {
+            engine.StatusChanged -= OnEngineStatusChanged;
+        }
+
+        // Se a conexão durou, é uma falha nova; senão mantém a espera crescente.
+        if (DateTime.UtcNow - _connectedAtUtc > TimeSpan.FromMinutes(1))
+        {
+            _retryAttempt = 0;
+        }
+
+        _powerControl.Enabled = false;
+        _sidebar.SetDevice("RECONECTANDO", Theme.Warning, "preparando o controlador");
+        SetTrayText("RGBIcraft — reconectando…");
+        _connectView.ShowConnecting("Reconectando ao controlador de luz…");
+        ShowCurrentPage();
+
+        _teardownTask = Task.Run(() =>
+        {
+            try
+            {
+                engine?.Dispose();
+                if (session.Cleanup() is { } warning)
+                {
+                    Log.Warn("Limpeza do driver: " + warning);
+                }
+            }
+            catch (Exception error)
+            {
+                Log.Warn($"Falha ao encerrar a sessão anterior: {error.Message}");
+            }
+        });
+        await _teardownTask;
+
+        _connecting = false;
+        if (_exiting)
+        {
+            return;
+        }
+
+        if (ScheduleRetry() is null)
+        {
+            _sidebar.SetDevice("SEM CONEXÃO", Theme.Danger, "placa sem resposta");
+            SetTrayText("RGBIcraft — sem conexão");
+            _connectView.ShowError("A placa parou de responder. Clique em Tentar novamente.");
+        }
+    }
+
+    private void OnSystemResumed()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        Log.Info("Windows voltou da suspensão; reenviando a iluminação.");
+        if (_engine is not null)
+        {
+            _engine.RequestRefresh();
+        }
+        else if (!_connecting)
+        {
+            _retryAttempt = 0;
+            ScheduleRetry();
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg == WmPowerBroadcast && m.WParam.ToInt64() == PbtApmResumeAutomatic)
+        {
+            OnSystemResumed();
+        }
+        else if (m.Msg == WmEndSession && m.WParam == IntPtr.Zero && _cleanedUp && !IsDisposed)
+        {
+            // Outro programa cancelou o desligamento depois da nossa limpeza.
+            _exiting = false;
+            _cleanedUp = false;
+            _retryAttempt = 0;
+            BeginConnect();
         }
     }
 
@@ -547,6 +705,14 @@ internal sealed class MainForm : Form
             }
 
             _engineStatus = status;
+            _faultCount = status == EngineStatus.Fault ? _faultCount + 1 : 0;
+            if (_faultCount >= FaultsBeforeReconnect)
+            {
+                _faultCount = 0;
+                RecoverSession();
+                return;
+            }
+
             _lightingPage.SetEngineStatus(status);
             var suffix = _probe is not null ? $"30 LEDs · {_probe.FirmwareLabel}" : "30 LEDs";
             switch (status)
@@ -707,10 +873,10 @@ internal sealed class MainForm : Form
     public void ForceCleanup()
     {
         _exiting = true;
-        CleanupSession(showWarning: false);
+        CleanupSession(showWarning: false, quick: false);
     }
 
-    private void CleanupSession(bool showWarning)
+    private void CleanupSession(bool showWarning, bool quick)
     {
         if (_cleanedUp)
         {
@@ -719,7 +885,9 @@ internal sealed class MainForm : Form
 
         _cleanedUp = true;
         _saveTimer.Stop();
+        _retryTimer.Stop();
         SettingsStore.Save(_settings);
+        AdoptPendingWork(quick ? TimeSpan.FromSeconds(3) : TimeSpan.FromSeconds(20));
         _lightingPage.SetPreviewActive(false);
 
         if (_engine is not null)
@@ -734,7 +902,7 @@ internal sealed class MainForm : Form
         {
             try
             {
-                warning = _session.Cleanup();
+                warning = _session.Cleanup(quick);
             }
             catch (Exception error)
             {
@@ -763,6 +931,29 @@ internal sealed class MainForm : Form
         Log.Info("Sessão encerrada.");
     }
 
+    /// <summary>
+    /// Espera uma conexão ou desmontagem em andamento. Sem isso, sair durante a
+    /// conexão encerraria o processo com o driver ainda instalado.
+    /// </summary>
+    private void AdoptPendingWork(TimeSpan timeout)
+    {
+        try
+        {
+            _teardownTask?.Wait(timeout);
+            if (_connectTask is not null && _connectTask.Wait(timeout))
+            {
+                _session ??= _connectTask.Result;
+            }
+        }
+        catch (AggregateException)
+        {
+            // A conexão falhou e já limpou o que havia criado.
+        }
+
+        _connectTask = null;
+        _connecting = false;
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         var shuttingDown = e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing;
@@ -779,7 +970,7 @@ internal sealed class MainForm : Form
         }
 
         _exiting = true;
-        CleanupSession(showWarning: !shuttingDown);
+        CleanupSession(showWarning: !shuttingDown, quick: shuttingDown);
         base.OnFormClosing(e);
     }
 
@@ -789,6 +980,7 @@ internal sealed class MainForm : Form
         _saveTimer.Dispose();
         _trimTimer.Stop();
         _trimTimer.Dispose();
+        _retryTimer.Dispose();
         if (_notifyIcon is not null)
         {
             _notifyIcon.Visible = false;

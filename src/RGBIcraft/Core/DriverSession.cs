@@ -154,8 +154,10 @@ public sealed class DriverSession
     /// <summary>
     /// Encerra o dispositivo, remove o pacote de driver do Driver Store e
     /// libera a trava. Retorna uma mensagem de aviso ou null em caso de sucesso.
+    /// Com <paramref name="quick"/> não espera o dispositivo sumir, porque o
+    /// Windows dá poucos segundos ao app durante o desligamento.
     /// </summary>
-    public string? Cleanup()
+    public string? Cleanup(bool quick = false)
     {
         if (_cleaned)
         {
@@ -174,12 +176,16 @@ public sealed class DriverSession
             {
                 warnings.Add(uninstallError!);
             }
-            else if (!WaitForDeviceAbsent(TimeSpan.FromSeconds(8)))
+            else if (!quick && !WaitForDeviceAbsent(TimeSpan.FromSeconds(8)))
             {
                 warnings.Add("o dispositivo de luz ainda estava acessível após remover o driver");
             }
 
-            Log.Info($"Pacote de driver removido: {_publishedInf}");
+            if (warnings.Count == 0)
+            {
+                Log.Info($"Pacote de driver removido: {_publishedInf}");
+            }
+
             _publishedInf = null;
         }
 

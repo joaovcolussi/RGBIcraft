@@ -176,7 +176,7 @@ internal sealed class SettingsPage : Control
         Theme.DrawText(g, "Sobre o RGBIcraft", Theme.CardTitle, Theme.TextPrimary, 24f, 508f, 300f, 24f);
         Theme.DrawText(
             g,
-            "Versão 1.0.0 · Controle de iluminação para a MAXSUN Intel Arc B580 iCraft.",
+            $"Versão {typeof(SettingsPage).Assembly.GetName().Version?.ToString(3)} · Controle de iluminação para a MAXSUN Intel Arc B580 iCraft.",
             Theme.Small,
             Theme.TextSecondary,
             24f,

@@ -24,7 +24,7 @@ SOFTWARE.
 
 Este projeto não é afiliado, patrocinado ou endossado pela MAXSUN ou pela Intel.
 "MAXSUN", "iCraft" e "Intel Arc" são marcas de seus respectivos proprietários.
-O pacote de driver de ponte I²C da MAXSUN incluído em
-src/RGBIcraft/Resources/Driver/ é distribuído pela própria MAXSUN, assinado por
+O pacote de driver de ponte I²C da MAXSUN, baixado por get-driver.ps1 e embutido
+no executável compilado, é distribuído pela própria MAXSUN, assinado por
 "Microsoft Windows Hardware Compatibility Publisher", e não é coberto pela
 licença MIT acima. Veja THIRD_PARTY_NOTICES.md.
