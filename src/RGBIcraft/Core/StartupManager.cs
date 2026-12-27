@@ -150,9 +150,9 @@ public static class StartupManager
         };
 
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Não foi possível iniciar o schtasks.");
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-        process.WaitForExit(15000);
-        if (!process.HasExited)
+        var standardOutput = process.StandardOutput.ReadToEndAsync();
+        var standardError = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(15000))
         {
             try
             {
@@ -166,7 +166,7 @@ public static class StartupManager
             return (-1, "Tempo esgotado ao configurar a tarefa agendada.");
         }
 
-        return (process.ExitCode, output);
+        return (process.ExitCode, standardOutput.GetAwaiter().GetResult() + standardError.GetAwaiter().GetResult());
     }
 
     private static string CleanOutput(string output)

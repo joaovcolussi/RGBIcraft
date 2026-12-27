@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
     Gera o executável portátil do RGBIcraft em .\dist\RGBIcraft.exe.
     Requer o SDK do .NET 10 (https://dotnet.microsoft.com/download).
@@ -12,6 +12,10 @@ $ExpectedHashes = @{
     'IntelXeGraphicI2cDeviceDriver.sys' = 'B3E9B76DA94FA1B6D3DBD19593238D0C841F191E628776B41A8754019CCBC6AC'
     'IntelXeGraphicI2cDeviceDriver.inf' = '9DEB9A88F15031025A947413D4954EFB6938B6DB71D26ECFBE75B6CB3DF12CD7'
     'IntelXeGraphicI2cDeviceDriver.cat' = '440EF8D11BFC4B03096F029BD37527A5955F93BBE4D6970B6A42D9AC29AB3995'
+}
+
+if ($ExpectedHashes.Keys | Where-Object { -not (Test-Path -LiteralPath (Join-Path $DriverDir $_)) }) {
+    & (Join-Path $Root 'get-driver.ps1')
 }
 
 foreach ($name in $ExpectedHashes.Keys) {

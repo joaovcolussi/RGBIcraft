@@ -13,9 +13,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>RGBIcraft</AssemblyName>
     <RootNamespace>RGBIcraft</RootNamespace>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>1.0.1</Version>
+    <FileVersion>1.0.1.0</FileVersion>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
     <AssemblyTitle>RGBIcraft</AssemblyTitle>
     <Product>RGBIcraft</Product>
     <Description>Controle de iluminação RGB para a MAXSUN Intel Arc B580 iCraft</Description>
@@ -34,5 +34,10 @@
     <EmbeddedResource Include="Resources\Driver\IntelXeGraphicI2cDeviceDriver.cat" LogicalName="Driver.cat" />
     <EmbeddedResource Include="Resources\app.ico" LogicalName="app.ico" />
   </ItemGroup>
+
+  <Target Name="CheckDriverFiles" BeforeTargets="PrepareResources;CoreCompile">
+    <Error Condition="!Exists('Resources\Driver\IntelXeGraphicI2cDeviceDriver.sys')"
+           Text="Arquivos de driver ausentes. Execute get-driver.ps1 na raiz do projeto." />
+  </Target>
 
 </Project>

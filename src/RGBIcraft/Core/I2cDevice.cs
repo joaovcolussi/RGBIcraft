@@ -30,7 +30,7 @@ public sealed record ProbeResult(bool Valid, byte[] Raw, string Signature, strin
 /// Cada operação abre uma sessão periférica, troca os dados e fecha, seguindo
 /// o mesmo fluxo e os mesmos tempos do HAL oficial.
 /// </summary>
-public sealed class I2cDevice : IDisposable
+public sealed class I2cDevice : ILightDevice, IDisposable
 {
     public const string DevicePath = @"\\.\NF_I2C_BUS_00_0X0043";
 
@@ -101,18 +101,32 @@ public sealed class I2cDevice : IDisposable
         _handle.Dispose();
     }
 
+    /// <summary>
+    /// Sessão periférica. O Windows escreve no OVERLAPPED e no buffer depois que
+    /// a chamada retorna, então ambos ficam em memória nativa: um objeto
+    /// gerenciado poderia ser movido pelo coletor de lixo no meio da operação.
+    /// </summary>
     private sealed class Peripheral : IDisposable
     {
+        private const int BufferSize = 256;
+        private const uint IoTimeoutMs = 3000;
+        private const uint CancelTimeoutMs = 1000;
+
+        private static int _closeFailureLogged;
+
         private readonly I2cDevice _device;
         private readonly SafeWaitHandle _event;
-        private NativeOverlapped _overlapped;
+        private readonly IntPtr _overlapped;
+        private readonly IntPtr _buffer;
         private bool _closed;
+        private bool _ioStuck;
 
-        private Peripheral(I2cDevice device, SafeWaitHandle waitHandle, IntPtr rawEvent)
+        private Peripheral(I2cDevice device, SafeWaitHandle waitHandle)
         {
             _device = device;
             _event = waitHandle;
-            _overlapped = new NativeOverlapped { EventHandle = rawEvent };
+            _overlapped = Marshal.AllocHGlobal(Marshal.SizeOf<NativeOverlapped>());
+            _buffer = Marshal.AllocHGlobal(BufferSize);
         }
 
         public static Peripheral Open(I2cDevice device)
@@ -123,8 +137,7 @@ public sealed class I2cDevice : IDisposable
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Não foi possível criar o evento de E/S.");
             }
 
-            var waitHandle = new SafeWaitHandle(rawEvent, ownsHandle: true);
-            var session = new Peripheral(device, waitHandle, rawEvent);
+            var session = new Peripheral(device, new SafeWaitHandle(rawEvent, ownsHandle: true));
             try
             {
                 session.Ioctl(IoctlOpenPeripheral);
@@ -132,20 +145,18 @@ public sealed class I2cDevice : IDisposable
             }
             catch
             {
-                session.Dispose();
+                session._closed = true;
+                session.Release();
                 throw;
             }
         }
 
         public void Write(byte[] data)
         {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(data.Length, BufferSize);
+            Marshal.Copy(data, 0, _buffer, data.Length);
             Prepare();
-            var started = NativeMethods.WriteFile(
-                _device._handle,
-                data,
-                (uint)data.Length,
-                out _,
-                ref _overlapped);
+            var started = NativeMethods.WriteFile(_device._handle, _buffer, (uint)data.Length, out _, _overlapped);
             var error = started ? 0 : Marshal.GetLastWin32Error();
 
             // O HAL oficial aguarda 50 ms após iniciar a escrita para dar tempo
@@ -161,33 +172,24 @@ public sealed class I2cDevice : IDisposable
 
         public void Read(byte[] buffer)
         {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(buffer.Length, BufferSize);
             Prepare();
-            var started = NativeMethods.ReadFile(
-                _device._handle,
-                buffer,
-                (uint)buffer.Length,
-                out _,
-                ref _overlapped);
+            var started = NativeMethods.ReadFile(_device._handle, _buffer, (uint)buffer.Length, out _, _overlapped);
             var error = started ? 0 : Marshal.GetLastWin32Error();
             var read = Await(started, error);
             if (read != (uint)buffer.Length)
             {
                 throw new IOException($"Leitura incompleta do controlador: {read}/{buffer.Length} bytes.");
             }
+
+            Marshal.Copy(_buffer, buffer, 0, buffer.Length);
         }
 
         private void Ioctl(uint code)
         {
             Prepare();
             var started = NativeMethods.DeviceIoControl(
-                _device._handle,
-                code,
-                IntPtr.Zero,
-                0,
-                IntPtr.Zero,
-                0,
-                out _,
-                ref _overlapped);
+                _device._handle, code, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, _overlapped);
             var error = started ? 0 : Marshal.GetLastWin32Error();
             Await(started, error);
         }
@@ -195,21 +197,29 @@ public sealed class I2cDevice : IDisposable
         private void Prepare()
         {
             NativeMethods.ResetEvent(_event.DangerousGetHandle());
-            _overlapped.InternalLow = IntPtr.Zero;
-            _overlapped.InternalHigh = IntPtr.Zero;
-            _overlapped.OffsetLow = 0;
-            _overlapped.OffsetHigh = 0;
-            _overlapped.EventHandle = _event.DangerousGetHandle();
+            Marshal.StructureToPtr(
+                new NativeOverlapped { EventHandle = _event.DangerousGetHandle() }, _overlapped, fDeleteOld: false);
         }
 
         private uint Await(bool started, int immediateError)
         {
-            if (!started && immediateError != NativeMethods.ErrorIoPending)
+            if (!started)
             {
-                throw new Win32Exception(immediateError);
+                if (immediateError != NativeMethods.ErrorIoPending)
+                {
+                    throw new Win32Exception(immediateError);
+                }
+
+                var rawEvent = _event.DangerousGetHandle();
+                if (NativeMethods.WaitForSingleObject(rawEvent, IoTimeoutMs) != NativeMethods.WaitObject0)
+                {
+                    NativeMethods.CancelIoEx(_device._handle, _overlapped);
+                    _ioStuck = NativeMethods.WaitForSingleObject(rawEvent, CancelTimeoutMs) != NativeMethods.WaitObject0;
+                    throw new TimeoutException("O controlador de luz não respondeu a tempo.");
+                }
             }
 
-            if (!NativeMethods.GetOverlappedResult(_device._handle, ref _overlapped, out var transferred, true))
+            if (!NativeMethods.GetOverlappedResult(_device._handle, _overlapped, out var transferred, true))
             {
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             }
@@ -217,7 +227,7 @@ public sealed class I2cDevice : IDisposable
             return transferred;
         }
 
-        private void Close()
+        public void Dispose()
         {
             if (_closed)
             {
@@ -227,24 +237,37 @@ public sealed class I2cDevice : IDisposable
             _closed = true;
             try
             {
-                Ioctl(IoctlClosePeripheral);
+                if (!_ioStuck)
+                {
+                    Ioctl(IoctlClosePeripheral);
+                }
+            }
+            catch (Exception error)
+            {
+                if (Interlocked.Exchange(ref _closeFailureLogged, 1) == 0)
+                {
+                    Log.Warn($"Falha ao fechar a sessão periférica: {error.Message}");
+                }
             }
             finally
             {
-                _event.Dispose();
+                Release();
             }
         }
 
-        public void Dispose()
+        private void Release()
         {
-            try
+            // Se o cancelamento não terminou, o driver ainda pode escrever nesta
+            // memória; perder alguns bytes é melhor do que corromper o processo.
+            if (_ioStuck)
             {
-                Close();
+                _event.SetHandleAsInvalid();
+                return;
             }
-            catch
-            {
-                // Em encerramento ou falha de E/S não há muito o que fazer aqui.
-            }
+
+            _event.Dispose();
+            Marshal.FreeHGlobal(_buffer);
+            Marshal.FreeHGlobal(_overlapped);
         }
     }
 }

@@ -14,7 +14,7 @@
   - `IntelXeGraphicI2cDeviceDriver.cat`: `440EF8D11BFC4B03096F029BD37527A5955F93BBE4D6970B6A42D9AC29AB3995`
 - Assinatura: `IntelXeGraphicI2cDeviceDriver.sys` e `.cat` têm assinatura válida de **Microsoft Windows Hardware Compatibility Publisher**. O `.inf` não é assinado individualmente (é autenticado pelo `.cat`).
 - Versão do driver: 9.33.21.740 (29/11/2024).
-- Os arquivos são redistribuídos apenas para permitir o funcionamento do controle de iluminação desta placa. Todos os direitos sobre o driver pertencem à MAXSUN e/ou seus licenciadores. O driver é carregado temporariamente e removido do Driver Store ao encerrar o app.
+- Os arquivos **não são redistribuídos** neste repositório: `get-driver.ps1` os baixa da origem e confere os hashes. O executável compilado localmente os embute. Todos os direitos sobre o driver pertencem à MAXSUN e/ou seus licenciadores. O driver é carregado temporariamente e removido do Driver Store ao encerrar o app.
 
 ## Pesquisa de protocolo
 

@@ -10,8 +10,19 @@ public enum EngineStatus
 }
 
 /// <summary>
+/// Intervalos de reenvio do quadro atual. Logo após ligar (ou voltar da
+/// suspensão) o MCU pode aceitar um quadro pelo I²C sem aplicá-lo, e nada na
+/// resposta indica isso; por isso o mesmo quadro é repetido por um tempo.
+/// </summary>
+public sealed record EngineTiming(TimeSpan SettleWindow, TimeSpan SettleInterval, TimeSpan KeepAliveInterval)
+{
+    public static readonly EngineTiming Default = new(
+        TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30));
+}
+
+/// <summary>
 /// Mantém um trabalhador dedicado que gera e envia quadros ao MCU. Efeitos
-/// estáticos são escritos uma única vez; efeitos animados rodam a ~20 fps
+/// estáticos são reenviados só de tempos em tempos; efeitos animados rodam a ~20 fps
 /// enquanto o app estiver aberto (inclusive minimizado na bandeja).
 /// </summary>
 public sealed class LightingEngine : IDisposable
@@ -19,13 +30,15 @@ public sealed class LightingEngine : IDisposable
     private const double FrameIntervalMs = 50.0;
     private const int FaultThreshold = 3;
 
-    private readonly I2cDevice _device;
+    private readonly ILightDevice _device;
+    private readonly EngineTiming _timing;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly object _gate = new();
     private readonly RgbColor[] _lastFrame = new RgbColor[Effects.LedCount];
 
     private LightingSettings _settings;
     private long _version;
+    private bool _refreshRequested;
     private double _phaseStart;
     private bool _hasWritten;
     private bool _stop;
@@ -34,9 +47,10 @@ public sealed class LightingEngine : IDisposable
 
     public event Action<EngineStatus>? StatusChanged;
 
-    public LightingEngine(I2cDevice device, LightingSettings initialSettings)
+    public LightingEngine(ILightDevice device, LightingSettings initialSettings, EngineTiming? timing = null)
     {
         _device = device;
+        _timing = timing ?? EngineTiming.Default;
         _settings = initialSettings.Clone();
         _phaseStart = _clock.Elapsed.TotalSeconds;
     }
@@ -80,6 +94,19 @@ public sealed class LightingEngine : IDisposable
         }
     }
 
+    /// <summary>
+    /// Reenvia o quadro atual e reinicia a janela de repetição. Usado quando a
+    /// placa pode ter perdido o estado, como na volta da suspensão.
+    /// </summary>
+    public void RequestRefresh()
+    {
+        lock (_gate)
+        {
+            _refreshRequested = true;
+            Monitor.PulseAll(_gate);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -104,6 +131,8 @@ public sealed class LightingEngine : IDisposable
     {
         var failures = 0;
         var reportedRecovery = false;
+        var settleUntil = _clock.Elapsed + _timing.SettleWindow;
+        var nextRefresh = TimeSpan.Zero;
 
         while (true)
         {
@@ -120,6 +149,12 @@ public sealed class LightingEngine : IDisposable
                 settings = _settings;
                 version = _version;
                 phaseStart = _phaseStart;
+                if (_refreshRequested)
+                {
+                    _refreshRequested = false;
+                    settleUntil = _clock.Elapsed + _timing.SettleWindow;
+                    nextRefresh = TimeSpan.Zero;
+                }
             }
 
             var elapsed = Math.Max(0.0, _clock.Elapsed.TotalSeconds - phaseStart);
@@ -128,13 +163,15 @@ public sealed class LightingEngine : IDisposable
             var changed = !_hasWritten || !frame.AsSpan().SequenceEqual(_lastFrame);
             var frameStarted = Stopwatch.GetTimestamp();
 
-            if (changed)
+            if (changed || _clock.Elapsed >= nextRefresh)
             {
                 try
                 {
                     _device.WriteFrame(Effects.ToWireFrame(frame));
                     frame.CopyTo(_lastFrame, 0);
                     _hasWritten = true;
+                    var now = _clock.Elapsed;
+                    nextRefresh = now + (now < settleUntil ? _timing.SettleInterval : _timing.KeepAliveInterval);
 
                     if (failures > 0 || reportedRecovery)
                     {
@@ -186,9 +223,15 @@ public sealed class LightingEngine : IDisposable
                 }
                 else
                 {
-                    while (!_stop && _version == version)
+                    while (!_stop && !_refreshRequested && _version == version)
                     {
-                        Monitor.Wait(_gate, 250);
+                        var remaining = nextRefresh - _clock.Elapsed;
+                        if (remaining <= TimeSpan.Zero)
+                        {
+                            break;
+                        }
+
+                        Monitor.Wait(_gate, (int)Math.Ceiling(remaining.TotalMilliseconds));
                     }
                 }
             }
