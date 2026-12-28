@@ -13,9 +13,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>RGBIcraft</AssemblyName>
     <RootNamespace>RGBIcraft</RootNamespace>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
     <AssemblyTitle>RGBIcraft</AssemblyTitle>
     <Product>RGBIcraft</Product>
     <Description>Controle de iluminação RGB para a MAXSUN Intel Arc B580 iCraft</Description>
@@ -26,16 +26,21 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
+    <!-- false: usado pelo instalador, que baixa o driver em vez de redistribuí-lo. -->
+    <EmbedDriver Condition="'$(EmbedDriver)' == ''">true</EmbedDriver>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(EmbedDriver)' == 'true'">
     <EmbeddedResource Include="Resources\Driver\IntelXeGraphicI2cDeviceDriver.inf" LogicalName="Driver.inf" />
     <EmbeddedResource Include="Resources\Driver\IntelXeGraphicI2cDeviceDriver.sys" LogicalName="Driver.sys" />
     <EmbeddedResource Include="Resources\Driver\IntelXeGraphicI2cDeviceDriver.cat" LogicalName="Driver.cat" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Resources\app.ico" LogicalName="app.ico" />
   </ItemGroup>
 
-  <Target Name="CheckDriverFiles" BeforeTargets="PrepareResources;CoreCompile">
+  <Target Name="CheckDriverFiles" Condition="'$(EmbedDriver)' == 'true'" BeforeTargets="PrepareResources;CoreCompile">
     <Error Condition="!Exists('Resources\Driver\IntelXeGraphicI2cDeviceDriver.sys')"
            Text="Arquivos de driver ausentes. Execute get-driver.ps1 na raiz do projeto." />
   </Target>

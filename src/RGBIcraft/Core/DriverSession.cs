@@ -69,9 +69,9 @@ public sealed class DriverSession
 
             progress?.Invoke(Loc.T("Extraindo o driver temporário…", "Extracting the temporary driver…"));
             var assembly = Assembly.GetExecutingAssembly();
-            var infBytes = ReadResource(assembly, InfResource, ExpectedInfSha256, "INF");
-            var sysBytes = ReadResource(assembly, SysResource, ExpectedSysSha256, "SYS");
-            var catBytes = ReadResource(assembly, CatResource, ExpectedCatSha256, "CAT");
+            var infBytes = ReadDriverFile(assembly, InfResource, InfName, ExpectedInfSha256, "INF");
+            var sysBytes = ReadDriverFile(assembly, SysResource, SysName, ExpectedSysSha256, "SYS");
+            var catBytes = ReadDriverFile(assembly, CatResource, CatName, ExpectedCatSha256, "CAT");
 
             tempDir = AdminTemp.NewPath("driver");
             Directory.CreateDirectory(tempDir);
@@ -237,10 +237,18 @@ public sealed class DriverSession
         }
     }
 
-    private static byte[] ReadResource(Assembly assembly, string name, string expectedSha256, string label)
+    /// <summary>
+    /// Lê o driver embutido no executável ou, na versão instalada, da pasta
+    /// Driver ao lado dele. O hash é conferido nos dois casos.
+    /// </summary>
+    private static byte[] ReadDriverFile(Assembly assembly, string resource, string fileName, string expectedSha256, string label)
     {
-        using var stream = assembly.GetManifestResourceStream(name)
-                           ?? throw new InvalidOperationException(Loc.T($"Recurso embutido ausente: {label}.", $"Missing embedded resource: {label}."));
+        var path = Path.Combine(AppContext.BaseDirectory, "Driver", fileName);
+        using var stream = assembly.GetManifestResourceStream(resource)
+                           ?? (File.Exists(path) ? File.OpenRead(path) : null)
+                           ?? throw new InvalidOperationException(Loc.T(
+                               $"Arquivo do driver ausente ({label}). Instale o RGBIcraft novamente.",
+                               $"Driver file missing ({label}). Install RGBIcraft again."));
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         var bytes = memory.ToArray();

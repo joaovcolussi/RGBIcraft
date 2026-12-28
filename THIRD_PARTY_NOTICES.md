@@ -14,7 +14,7 @@
   - `IntelXeGraphicI2cDeviceDriver.cat`: `440EF8D11BFC4B03096F029BD37527A5955F93BBE4D6970B6A42D9AC29AB3995`
 - Assinatura: `IntelXeGraphicI2cDeviceDriver.sys` e `.cat` têm assinatura válida de **Microsoft Windows Hardware Compatibility Publisher**. O `.inf` não é assinado individualmente (é autenticado pelo `.cat`).
 - Versão do driver: 9.33.21.740 (29/11/2024).
-- Os arquivos **não são redistribuídos** neste repositório: `get-driver.ps1` os baixa da origem e confere os hashes. O executável compilado localmente os embute. Todos os direitos sobre o driver pertencem à MAXSUN e/ou seus licenciadores. O driver é carregado temporariamente e removido do Driver Store ao encerrar o app.
+- Os arquivos **não são redistribuídos** neste repositório: `get-driver.ps1` os baixa da origem e confere os hashes. O executável compilado localmente os embute; o instalador não os contém e executa o mesmo `get-driver.ps1` no PC de quem instala. Todos os direitos sobre o driver pertencem à MAXSUN e/ou seus licenciadores. O driver é carregado temporariamente e removido do Driver Store ao encerrar o app.
 
 ## Pesquisa de protocolo
 
@@ -26,6 +26,7 @@
 ## Software
 
 - .NET 10 / Windows Forms (MIT, Microsoft).
+- Instalador gerado com NSIS (licença zlib/libpng).
 - Ícone e identidade visual do RGBIcraft: gerados para este projeto.
 
 ## Isenção
