@@ -113,7 +113,7 @@ public sealed class RgbColorJsonConverter : JsonConverter<RgbColor>
             return color;
         }
 
-        throw new JsonException("Cor inválida; esperado algo como \"#7C5CFF\".");
+        throw new JsonException(Loc.T("Cor inválida; esperado algo como \"#7C5CFF\".", "Invalid color; expected something like \"#7C5CFF\"."));
     }
 
     public override void Write(Utf8JsonWriter writer, RgbColor value, JsonSerializerOptions options)
@@ -138,6 +138,9 @@ public sealed class LightingSettings
     public bool Power { get; set; } = true;
     public bool KeepInTray { get; set; } = true;
     public bool StartWithWindows { get; set; } = true;
+
+    /// <summary>Idioma escolhido, ou null para seguir o do Windows.</summary>
+    public AppLanguage? Language { get; set; }
 
     [JsonIgnore]
     public bool IsAnimated => Mode is EffectMode.Rainbow or EffectMode.Breathing or EffectMode.Wave or EffectMode.Comet;
@@ -166,6 +169,7 @@ public sealed class LightingSettings
             Power = Power,
             KeepInTray = KeepInTray,
             StartWithWindows = StartWithWindows,
+            Language = Language,
         };
     }
 
@@ -174,6 +178,11 @@ public sealed class LightingSettings
         if (!Enum.IsDefined(Mode))
         {
             Mode = EffectMode.Gradient;
+        }
+
+        if (Language is { } language && !Enum.IsDefined(language))
+        {
+            Language = null;
         }
 
         Brightness = Math.Clamp(Brightness, 0, 100);
@@ -207,25 +216,25 @@ public static class EffectCatalog
 
     public static string Name(EffectMode mode) => mode switch
     {
-        EffectMode.Solid => "Sólida",
-        EffectMode.Gradient => "Gradiente",
-        EffectMode.Rainbow => "Arco-íris",
-        EffectMode.Breathing => "Respiração",
-        EffectMode.Wave => "Onda",
-        EffectMode.Comet => "Cometa",
-        EffectMode.Custom => "Personalizado",
-        _ => "Efeito",
+        EffectMode.Solid => Loc.T("Sólida", "Solid"),
+        EffectMode.Gradient => Loc.T("Gradiente", "Gradient"),
+        EffectMode.Rainbow => Loc.T("Arco-íris", "Rainbow"),
+        EffectMode.Breathing => Loc.T("Respiração", "Breathing"),
+        EffectMode.Wave => Loc.T("Onda", "Wave"),
+        EffectMode.Comet => Loc.T("Cometa", "Comet"),
+        EffectMode.Custom => Loc.T("Personalizado", "Custom"),
+        _ => Loc.T("Efeito", "Effect"),
     };
 
     public static string Description(EffectMode mode) => mode switch
     {
-        EffectMode.Solid => "Uma única cor em todos os LEDs.",
-        EffectMode.Gradient => "Transição suave entre duas cores.",
-        EffectMode.Rainbow => "Cores do arco-íris girando pela placa.",
-        EffectMode.Breathing => "A cor escolhida pulsa suavemente.",
-        EffectMode.Wave => "Duas cores se misturam em ondas.",
-        EffectMode.Comet => "Um ponto de luz com cauda atravessa a placa.",
-        EffectMode.Custom => "Escolha a cor de cada um dos 30 LEDs.",
+        EffectMode.Solid => Loc.T("Uma única cor em todos os LEDs.", "A single color on every LED."),
+        EffectMode.Gradient => Loc.T("Transição suave entre duas cores.", "A smooth blend between two colors."),
+        EffectMode.Rainbow => Loc.T("Cores do arco-íris girando pela placa.", "Rainbow colors rotating around the card."),
+        EffectMode.Breathing => Loc.T("A cor escolhida pulsa suavemente.", "The chosen color pulses gently."),
+        EffectMode.Wave => Loc.T("Duas cores se misturam em ondas.", "Two colors blend in waves."),
+        EffectMode.Comet => Loc.T("Um ponto de luz com cauda atravessa a placa.", "A point of light with a tail crosses the card."),
+        EffectMode.Custom => Loc.T("Escolha a cor de cada um dos 30 LEDs.", "Choose the color of each of the 30 LEDs."),
         _ => string.Empty,
     };
 

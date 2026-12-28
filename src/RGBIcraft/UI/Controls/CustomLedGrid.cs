@@ -24,7 +24,7 @@ internal sealed class CustomLedGrid : Control
         BackColor = Theme.Surface;
         TabStop = true;
         Size = new Size(276, 80);
-        AccessibleName = "Cores dos 30 LEDs";
+        Loc.Bind(() => AccessibleName = Loc.T("Cores dos 30 LEDs", "Colors of the 30 LEDs"));
     }
 
     public void SetColors(RgbColor[] colors)

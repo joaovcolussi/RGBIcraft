@@ -12,6 +12,7 @@
     <Compile Include="..\..\src\RGBIcraft\Core\Effects.cs" />
     <Compile Include="..\..\src\RGBIcraft\Core\ILightDevice.cs" />
     <Compile Include="..\..\src\RGBIcraft\Core\LightingEngine.cs" />
+    <Compile Include="..\..\src\RGBIcraft\Core\Loc.cs" />
     <Compile Include="..\..\src\RGBIcraft\Core\Log.cs" />
     <Compile Include="..\..\src\RGBIcraft\Core\Models.cs" />
   </ItemGroup>

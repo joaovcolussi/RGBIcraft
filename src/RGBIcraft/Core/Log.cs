@@ -14,9 +14,9 @@ public static class Log
 
     public static void Info(string message) => Write("INFO", message);
 
-    public static void Warn(string message) => Write("AVISO", message);
+    public static void Warn(string message) => Write(Loc.T("AVISO", "WARN"), message);
 
-    public static void Error(string message) => Write("ERRO", message);
+    public static void Error(string message) => Write(Loc.T("ERRO", "ERROR"), message);
 
     private static void Write(string level, string message)
     {

@@ -23,7 +23,7 @@ internal sealed class ColorPalette : Control
         BackColor = Theme.Surface;
         TabStop = true;
         Size = new Size((int)(columns * Cell), (int)(rows * Cell));
-        AccessibleName = "Cores rápidas";
+        Loc.Bind(() => AccessibleName = Loc.T("Cores rápidas", "Quick colors"));
     }
 
     public void SetActiveColor(RgbColor color)

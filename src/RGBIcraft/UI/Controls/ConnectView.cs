@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using RGBIcraft.Core;
 
 namespace RGBIcraft.UI.Controls;
 
@@ -11,7 +12,7 @@ internal sealed class ConnectView : Control
     private readonly System.Windows.Forms.Timer _timer;
     private readonly PillButton _retryButton;
     private float _angle;
-    private string _message = "Preparando o driver temporário…";
+    private string _message = Loc.T("Preparando o driver temporário…", "Preparing the temporary driver…");
     private string _error = string.Empty;
     private bool _isError;
 
@@ -27,7 +28,6 @@ internal sealed class ConnectView : Control
 
         _retryButton = new PillButton
         {
-            Label = "Tentar novamente",
             Style = PillButtonStyle.Primary,
             Icon = PillIcon.Refresh,
             BackColor = Theme.Surface,
@@ -35,6 +35,7 @@ internal sealed class ConnectView : Control
             Size = new Size(160, 42),
             Visible = false,
         };
+        Loc.Bind(() => _retryButton.Label = Loc.T("Tentar novamente", "Try again"));
         _retryButton.Clicked += () => RetryRequested?.Invoke();
         Controls.Add(_retryButton);
 
@@ -135,7 +136,7 @@ internal sealed class ConnectView : Control
 
         Icons.DrawLogo(g, new RectangleF(center.X - 29f, center.Y - 29f, 58f, 58f), 16f);
 
-        var title = _isError ? "Não foi possível conectar" : "Conectando à sua Arc B580";
+        var title = _isError ? Loc.T("Não foi possível conectar", "Could not connect") : Loc.T("Conectando à sua Arc B580", "Connecting to your Arc B580");
         Theme.DrawText(g, title, Theme.Hero, Theme.TextPrimary, 178f, 252f, 540f, 30f, StringAlignment.Center, StringAlignment.Center);
 
         if (_isError)
@@ -143,7 +144,7 @@ internal sealed class ConnectView : Control
             Theme.DrawText(g, _error, Theme.Body, Theme.TextSecondary, 198f, 292f, 500f, 98f, StringAlignment.Center, StringAlignment.Near, wrap: true);
             Theme.DrawText(
                 g,
-                "Se persistir, consulte o log em %LOCALAPPDATA%\\RGBIcraft\\rgbicraft.log.",
+                Loc.T("Se persistir, consulte o log em %LOCALAPPDATA%\\RGBIcraft\\rgbicraft.log.", "If it persists, check the log at %LOCALAPPDATA%\\RGBIcraft\\rgbicraft.log."),
                 Theme.Small,
                 Theme.TextDim,
                 178f,
@@ -171,7 +172,7 @@ internal sealed class ConnectView : Control
                 g.FillEllipse(dot, 432f + i * 13f, 400f, 6f, 6f);
             }
 
-            Theme.DrawText(g, "Isso leva só alguns segundos.", Theme.Small, Theme.TextMuted, 198f, 428f, 500f, 20f, StringAlignment.Center, StringAlignment.Center);
+            Theme.DrawText(g, Loc.T("Isso leva só alguns segundos.", "This only takes a few seconds."), Theme.Small, Theme.TextMuted, 198f, 428f, 500f, 20f, StringAlignment.Center, StringAlignment.Center);
         }
     }
 }

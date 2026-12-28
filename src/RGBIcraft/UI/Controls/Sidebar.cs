@@ -21,9 +21,9 @@ internal sealed class Sidebar : Control
     private int _hoverNav = -1;
     private bool _hoverExit;
 
-    private string _deviceTitle = "CONECTANDO…";
+    private string _deviceTitle = Loc.T("CONECTANDO…", "CONNECTING…");
     private string _deviceDetail = "Arc B580 iCraft";
-    private string _deviceSubtitle = "preparando o controlador";
+    private string _deviceSubtitle = Loc.T("preparando o controlador", "preparing the controller");
     private Color _deviceColor = Theme.Warning;
 
     public event Action<int>? NavChanged;
@@ -37,7 +37,7 @@ internal sealed class Sidebar : Control
             ControlStyles.ResizeRedraw, true);
         BackColor = Theme.SidebarBottom;
         Size = new Size(228, 760);
-        AccessibleName = "Navegação";
+        Loc.Bind(() => AccessibleName = Loc.T("Navegação", "Navigation"));
     }
 
     public void SetPage(int index)
@@ -106,7 +106,7 @@ internal sealed class Sidebar : Control
         Theme.DrawText(g, "Arc B580 · iCraft", Theme.Small, Theme.TextMuted, 70f, 47f, 145f, 16f);
 
         // Navegação.
-        Theme.DrawText(g, "NAVEGAÇÃO", Theme.Micro, Theme.TextDim, 25f, 102f, 150f, 14f);
+        Theme.DrawText(g, Loc.T("NAVEGAÇÃO", "NAVIGATION"), Theme.Micro, Theme.TextDim, 25f, 102f, 150f, 14f);
         for (var i = 0; i < NavRects.Length; i++)
         {
             DrawNavItem(g, i);
@@ -138,7 +138,7 @@ internal sealed class Sidebar : Control
 
         var color = active || hovered ? Theme.TextPrimary : Theme.TextSecondary;
         Icons.DrawNavIcon(g, index, new RectangleF(rect.X + 19f, rect.Y + 12f, 22f, 22f), active ? Theme.TextPrimary : hovered ? Theme.TextSecondary : Theme.TextMuted);
-        Theme.DrawText(g, index == 0 ? "Iluminação" : "Ajustes", Theme.BodyStrong, color, rect.X + 50f, rect.Y + 12f, rect.Width - 60f, 22f);
+        Theme.DrawText(g, index == 0 ? Loc.T("Iluminação", "Lighting") : Loc.T("Ajustes", "Settings"), Theme.BodyStrong, color, rect.X + 50f, rect.Y + 12f, rect.Width - 60f, 22f);
     }
 
     private void DrawDeviceCard(Graphics g)
@@ -177,13 +177,14 @@ internal sealed class Sidebar : Control
         }
 
         var color = _hoverExit ? Color.FromArgb(0xFF, 0x92, 0xA8) : Theme.TextSecondary;
-        var textSize = Theme.MeasureText(g, "Encerrar", Theme.ButtonFont);
+        var label = Loc.T("Encerrar", "Exit");
+        var textSize = Theme.MeasureText(g, label, Theme.ButtonFont);
         const float iconSize = 18f;
         const float gap = 8f;
         var contentWidth = iconSize + gap + textSize.Width;
         var startX = ExitRect.X + (ExitRect.Width - contentWidth) / 2f;
         Icons.DrawPowerIcon(g, new RectangleF(startX, ExitRect.Y + 11f, iconSize, iconSize), color);
-        Theme.DrawText(g, "Encerrar", Theme.ButtonFont, color, startX + iconSize + gap, ExitRect.Y, textSize.Width + 2f, ExitRect.Height, StringAlignment.Near, StringAlignment.Center);
+        Theme.DrawText(g, label, Theme.ButtonFont, color, startX + iconSize + gap, ExitRect.Y, textSize.Width + 2f, ExitRect.Height, StringAlignment.Near, StringAlignment.Center);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)

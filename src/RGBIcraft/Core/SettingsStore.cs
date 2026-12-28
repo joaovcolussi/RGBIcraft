@@ -28,7 +28,7 @@ public static class SettingsStore
         }
         catch (Exception error)
         {
-            Log.Warn($"Não foi possível ler as configurações; usando padrões: {error.Message}");
+            Log.Warn(Loc.T($"Não foi possível ler as configurações; usando padrões: {error.Message}", $"Could not read the settings; using defaults: {error.Message}"));
             return new LightingSettings();
         }
     }
@@ -45,7 +45,7 @@ public static class SettingsStore
         }
         catch (Exception error)
         {
-            Log.Warn($"Não foi possível salvar as configurações: {error.Message}");
+            Log.Warn(Loc.T($"Não foi possível salvar as configurações: {error.Message}", $"Could not save the settings: {error.Message}"));
         }
     }
 

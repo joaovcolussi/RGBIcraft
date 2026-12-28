@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using RGBIcraft.Core;
 
 namespace RGBIcraft.UI.Controls;
 
@@ -25,7 +26,7 @@ internal sealed class PowerControl : Control
         TabStop = true;
         Cursor = Cursors.Hand;
         Size = new Size(180, 36);
-        AccessibleName = "Ligar ou desligar as luzes";
+        Loc.Bind(() => AccessibleName = Loc.T("Ligar ou desligar as luzes", "Turn the lights on or off"));
         AccessibleRole = AccessibleRole.CheckButton;
         _timer = new System.Windows.Forms.Timer { Interval = 15 };
         _timer.Tick += OnTick;
@@ -96,7 +97,7 @@ internal sealed class PowerControl : Control
         var labelColor = !Enabled ? Theme.TextDim : _checked || _hovered ? Theme.TextPrimary : Theme.TextSecondary;
         Theme.DrawText(
             g,
-            _checked ? "Luzes ligadas" : "Luzes desligadas",
+            _checked ? Loc.T("Luzes ligadas", "Lights on") : Loc.T("Luzes desligadas", "Lights off"),
             Theme.ButtonFont,
             labelColor,
             34f,

@@ -120,7 +120,7 @@ public static class Effects
     {
         if (pixels.Length != LedCount)
         {
-            throw new ArgumentException($"São esperados {LedCount} LEDs.", nameof(pixels));
+            throw new ArgumentException(Loc.T($"São esperados {LedCount} LEDs.", $"{LedCount} LEDs are expected."), nameof(pixels));
         }
 
         var frame = new byte[FrameSize];

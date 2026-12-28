@@ -42,7 +42,7 @@ public sealed class DriverSession
 
     public ProbeResult Probe { get; private set; } = ProbeResult.Parse(new byte[16]);
 
-    public I2cDevice Device => _device ?? throw new InvalidOperationException("A sessão com o controlador de luz não está ativa.");
+    public I2cDevice Device => _device ?? throw new InvalidOperationException(Loc.T("A sessão com o controlador de luz não está ativa.", "The lighting controller session is not active."));
 
     private DriverSession(string tempDir, string sourceInf, FileStream lockStream, string publishedInf)
     {
@@ -64,25 +64,25 @@ public sealed class DriverSession
 
         try
         {
-            progress?.Invoke("Reservando o acesso ao controlador de luz…");
+            progress?.Invoke(Loc.T("Reservando o acesso ao controlador de luz…", "Reserving access to the lighting controller…"));
             lockStream = AcquireLock();
 
-            progress?.Invoke("Extraindo o driver temporário…");
+            progress?.Invoke(Loc.T("Extraindo o driver temporário…", "Extracting the temporary driver…"));
             var assembly = Assembly.GetExecutingAssembly();
             var infBytes = ReadResource(assembly, InfResource, ExpectedInfSha256, "INF");
             var sysBytes = ReadResource(assembly, SysResource, ExpectedSysSha256, "SYS");
             var catBytes = ReadResource(assembly, CatResource, ExpectedCatSha256, "CAT");
 
-            tempDir = Path.Combine(Path.GetTempPath(), "RGBIcraft", $"driver-{Environment.ProcessId}-{Guid.NewGuid():N}");
+            tempDir = AdminTemp.NewPath("driver");
             Directory.CreateDirectory(tempDir);
             var sourceInf = Path.Combine(tempDir, InfName);
             File.WriteAllBytes(sourceInf, infBytes);
             File.WriteAllBytes(Path.Combine(tempDir, SysName), sysBytes);
             File.WriteAllBytes(Path.Combine(tempDir, CatName), catBytes);
 
-            progress?.Invoke("Publicando o driver oficial de ponte I²C…");
+            progress?.Invoke(Loc.T("Publicando o driver oficial de ponte I²C…", "Staging the official I²C bridge driver…"));
             publishedInf = StageDriver(sourceInf);
-            Log.Info($"Pacote de driver publicado: {publishedInf}");
+            Log.Info(Loc.T($"Pacote de driver publicado: {publishedInf}", $"Driver package staged: {publishedInf}"));
 
             var session = new DriverSession(tempDir, sourceInf, lockStream, publishedInf);
             lockStream = null;
@@ -91,7 +91,7 @@ public sealed class DriverSession
 
             try
             {
-                progress?.Invoke("Conectando ao controlador de luz…");
+                progress?.Invoke(Loc.T("Conectando ao controlador de luz…", "Connecting to the lighting controller…"));
                 I2cDevice device;
                 try
                 {
@@ -99,17 +99,20 @@ public sealed class DriverSession
                 }
                 catch (Win32Exception error) when (I2cDevice.IsNotFound(error))
                 {
-                    progress?.Invoke("Vinculando o driver à placa…");
+                    progress?.Invoke(Loc.T("Vinculando o driver à placa…", "Binding the driver to the card…"));
                     BindDriver(session._sourceInf);
                     device = WaitForDevice(TimeSpan.FromSeconds(8))
                              ?? throw new InvalidOperationException(
-                                 "O driver foi carregado, mas o dispositivo de luz não apareceu. " +
-                                 "Feche outros programas de RGB e tente novamente.");
+                                 Loc.T(
+                                     "O driver foi carregado, mas o dispositivo de luz não apareceu. " +
+                                     "Feche outros programas de RGB e tente novamente.",
+                                     "The driver was loaded, but the lighting device did not appear. " +
+                                     "Close other RGB programs and try again."));
                 }
                 catch (Win32Exception error) when (error.NativeErrorCode == 5)
                 {
                     throw new InvalidOperationException(
-                        "Acesso negado ao controlador de luz. Feche outros programas de RGB e tente novamente.", error);
+                        Loc.T("Acesso negado ao controlador de luz. Feche outros programas de RGB e tente novamente.", "Access to the lighting controller was denied. Close other RGB programs and try again."), error);
                 }
 
                 session._device = device;
@@ -117,11 +120,14 @@ public sealed class DriverSession
                 if (!session.Probe.Valid)
                 {
                     throw new InvalidOperationException(
-                        "O dispositivo respondeu, mas não parece ser o controlador de luz da Arc B580 iCraft. " +
-                        "Nenhuma cor foi enviada.");
+                        Loc.T(
+                            "O dispositivo respondeu, mas não parece ser o controlador de luz da Arc B580 iCraft. " +
+                            "Nenhuma cor foi enviada.",
+                            "The device responded, but it does not look like the Arc B580 iCraft lighting controller. " +
+                            "No color was sent."));
                 }
 
-                Log.Info($"Controlador detectado: assinatura={session.Probe.Signature}, firmware={session.Probe.FirmwareLabel}");
+                Log.Info(Loc.T($"Controlador detectado: assinatura={session.Probe.Signature}, firmware={session.Probe.FirmwareLabel}", $"Controller detected: signature={session.Probe.Signature}, firmware={session.Probe.FirmwareLabel}"));
                 return session;
             }
             catch
@@ -178,12 +184,12 @@ public sealed class DriverSession
             }
             else if (!quick && !WaitForDeviceAbsent(TimeSpan.FromSeconds(8)))
             {
-                warnings.Add("o dispositivo de luz ainda estava acessível após remover o driver");
+                warnings.Add(Loc.T("o dispositivo de luz ainda estava acessível após remover o driver", "the lighting device was still accessible after removing the driver"));
             }
 
             if (warnings.Count == 0)
             {
-                Log.Info($"Pacote de driver removido: {_publishedInf}");
+                Log.Info(Loc.T($"Pacote de driver removido: {_publishedInf}", $"Driver package removed: {_publishedInf}"));
             }
 
             _publishedInf = null;
@@ -218,27 +224,30 @@ public sealed class DriverSession
         catch (IOException error)
         {
             throw new InvalidOperationException(
-                "Outro programa está usando o controlador de luz agora. " +
-                "Feche outros utilitários de RGB e tente novamente.", error);
+                Loc.T(
+                    "Outro programa está usando o controlador de luz agora. " +
+                    "Feche outros utilitários de RGB e tente novamente.",
+                    "Another program is using the lighting controller right now. " +
+                    "Close other RGB utilities and try again."), error);
         }
         catch (UnauthorizedAccessException error)
         {
             throw new InvalidOperationException(
-                "Sem permissão para reservar o acesso ao controlador de luz. Execute como administrador.", error);
+                Loc.T("Sem permissão para reservar o acesso ao controlador de luz. Execute como administrador.", "No permission to reserve access to the lighting controller. Run as administrator."), error);
         }
     }
 
     private static byte[] ReadResource(Assembly assembly, string name, string expectedSha256, string label)
     {
         using var stream = assembly.GetManifestResourceStream(name)
-                           ?? throw new InvalidOperationException($"Recurso embutido ausente: {label}.");
+                           ?? throw new InvalidOperationException(Loc.T($"Recurso embutido ausente: {label}.", $"Missing embedded resource: {label}."));
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         var bytes = memory.ToArray();
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
         if (!hash.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"A verificação de integridade do driver ({label}) falhou.");
+            throw new InvalidOperationException(Loc.T($"A verificação de integridade do driver ({label}) falhou.", $"The driver integrity check ({label}) failed."));
         }
 
         return bytes;
@@ -260,7 +269,7 @@ public sealed class DriverSession
         var error = ok ? 0 : Marshal.GetLastWin32Error();
         if (!ok && error != NativeMethods.ErrorFileExists)
         {
-            throw new Win32Exception(error, $"Não foi possível publicar o driver temporário: {new Win32Exception(error).Message}");
+            throw new Win32Exception(error, Loc.T($"Não foi possível publicar o driver temporário: {new Win32Exception(error).Message}", $"Could not stage the temporary driver: {new Win32Exception(error).Message}"));
         }
 
         var length = Array.IndexOf(destination, '\0');
@@ -271,7 +280,7 @@ public sealed class DriverSession
 
         if (length == 0 || new string(destination, 0, length).Trim().Length == 0)
         {
-            throw new InvalidOperationException("O Windows não retornou o caminho do driver publicado.");
+            throw new InvalidOperationException(Loc.T("O Windows não retornou o caminho do driver publicado.", "Windows did not return the path of the staged driver."));
         }
 
         return new string(destination, 0, length);
@@ -296,7 +305,7 @@ public sealed class DriverSession
                 matches++;
                 if (rebootRequired != 0)
                 {
-                    throw new InvalidOperationException("O Windows pediu uma reinicialização ao vincular o driver.");
+                    throw new InvalidOperationException(Loc.T("O Windows pediu uma reinicialização ao vincular o driver.", "Windows requested a restart while binding the driver."));
                 }
             }
             else
@@ -313,7 +322,9 @@ public sealed class DriverSession
         {
             var detail = lastError is not null ? $": {lastError.Message}" : ".";
             throw new InvalidOperationException(
-                "Nenhum dispositivo I²C compatível com o controlador de luz da Arc B580 iCraft foi encontrado" + detail);
+                Loc.T(
+                    "Nenhum dispositivo I²C compatível com o controlador de luz da Arc B580 iCraft foi encontrado",
+                    "No I²C device compatible with the Arc B580 iCraft lighting controller was found") + detail);
         }
     }
 
@@ -340,7 +351,7 @@ public sealed class DriverSession
                 if (DateTime.UtcNow >= deadline)
                 {
                     throw new InvalidOperationException(
-                        "O dispositivo apareceu, mas o acesso foi negado. Feche outros programas de RGB e tente novamente.", error);
+                        Loc.T("O dispositivo apareceu, mas o acesso foi negado. Feche outros programas de RGB e tente novamente.", "The device appeared, but access was denied. Close other RGB programs and try again."), error);
                 }
 
                 Thread.Sleep(100);
@@ -385,15 +396,15 @@ public sealed class DriverSession
             var code = Marshal.GetLastWin32Error();
             if (code != NativeMethods.ErrorFileNotFound)
             {
-                error = $"não foi possível remover o driver: {new Win32Exception(code).Message}";
-                Log.Warn($"DiUninstallDriverW falhou ({code}): {new Win32Exception(code).Message}");
+                error = Loc.T($"não foi possível remover o driver: {new Win32Exception(code).Message}", $"could not remove the driver: {new Win32Exception(code).Message}");
+                Log.Warn(Loc.T($"DiUninstallDriverW falhou ({code}): {new Win32Exception(code).Message}", $"DiUninstallDriverW failed ({code}): {new Win32Exception(code).Message}"));
                 return false;
             }
         }
 
         if (rebootRequired != 0)
         {
-            error = "o Windows pediu uma reinicialização para concluir a remoção do driver";
+            error = Loc.T("o Windows pediu uma reinicialização para concluir a remoção do driver", "Windows requested a restart to finish removing the driver");
             return false;
         }
 

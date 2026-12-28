@@ -1,3 +1,5 @@
+using RGBIcraft.Core;
+
 namespace RGBIcraft.UI.Controls;
 
 internal enum WindowButtonKind
@@ -24,7 +26,7 @@ internal sealed class WindowButton : Control
         Size = new Size(36, 32);
         TabStop = false;
         Cursor = Cursors.Hand;
-        AccessibleName = kind == WindowButtonKind.Close ? "Fechar" : "Minimizar";
+        Loc.Bind(() => AccessibleName = kind == WindowButtonKind.Close ? Loc.T("Fechar", "Close") : Loc.T("Minimizar", "Minimize"));
     }
 
     protected override void OnPaint(PaintEventArgs e)

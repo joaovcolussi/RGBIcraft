@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using RGBIcraft.Core;
 
 namespace RGBIcraft.UI.Controls;
 
@@ -25,7 +26,7 @@ internal sealed class ToggleSwitch : Control
         TabStop = true;
         Cursor = Cursors.Hand;
         Size = new Size(50, 28);
-        AccessibleName = "Interruptor";
+        Loc.Bind(() => AccessibleName = Loc.T("Interruptor", "Switch"));
         AccessibleRole = AccessibleRole.CheckButton;
         _timer = new System.Windows.Forms.Timer { Interval = 15 };
         _timer.Tick += OnTick;

@@ -53,7 +53,7 @@ internal sealed class PreviewPanel : Control
             ControlStyles.ResizeRedraw, true);
         BackColor = Theme.Background;
         Size = new Size(896, 204);
-        AccessibleName = "Prévia da iluminação";
+        Loc.Bind(() => AccessibleName = Loc.T("Prévia da iluminação", "Lighting preview"));
 
         _timer = new System.Windows.Forms.Timer { Interval = 40 };
         _timer.Tick += (_, _) =>
@@ -447,10 +447,10 @@ internal sealed class PreviewPanel : Control
             g.FillEllipse(dot, 29f, 26f, 6f, 6f);
         }
 
-        Theme.DrawText(g, "PRÉVIA AO VIVO", Theme.Micro, Theme.TextSecondary, 43f, 22f, 100f, 14f, StringAlignment.Near, StringAlignment.Center);
+        Theme.DrawText(g, Loc.T("PRÉVIA AO VIVO", "LIVE PREVIEW"), Theme.Micro, Theme.TextSecondary, 43f, 22f, 100f, 14f, StringAlignment.Near, StringAlignment.Center);
 
         // Selo com o nome do efeito.
-        var label = _settings.Power ? EffectCatalog.Name(_settings.Mode) : "Luz desligada";
+        var label = _settings.Power ? EffectCatalog.Name(_settings.Mode) : Loc.T("Luz desligada", "Lights off");
         var textWidth = Theme.MeasureText(g, label, Theme.ChipFont).Width;
         var width = Math.Max(74f, textWidth + 30f);
         var pill = new RectangleF(882f - width, 16f, width, 26f);

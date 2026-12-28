@@ -1,5 +1,7 @@
 # RGBIcraft
 
+**Português** · [English](#english)
+
 Controle de iluminação RGB para a **MAXSUN Intel Arc B580 iCraft 12G** no Windows — sem o Maxsun Sync e sem precisar de placa-mãe MAXSUN.
 
 ![Interface do RGBIcraft](docs/screenshot.png)
@@ -16,7 +18,8 @@ O app carrega o driver oficial de ponte I²C da MAXSUN só enquanto está aberto
 - **Bandeja do sistema:** fechar a janela (X) mantém o app rodando para segurar efeitos animados; o menu do ícone permite abrir, ligar/desligar ou sair.
 - **Início com o Windows** ligado por padrão: uma tarefa agendada abre o app oculto na bandeja ao fazer logon e reaplica sua última iluminação.
 - **Baixo consumo:** cor fixa gera um único quadro e depois o app fica praticamente parado; ao ir para a bandeja, a memória da interface é liberada.
-- **Português do Brasil**, tema escuro, janela fixa de 1180×760 que escala com o DPI.
+- **Português e inglês**, com [troca na hora](#idioma) em **Ajustes**.
+- **Tema escuro**, janela fixa de 1180×760 que escala com o DPI.
 
 ## Uso rápido
 
@@ -52,6 +55,14 @@ O app carrega o driver oficial de ponte I²C da MAXSUN só enquanto está aberto
 - Efeitos **estáticos** não precisam de atualizações contínuas: a placa mantém o último quadro mesmo depois que o app fecha, até o próximo comando ou ciclo de energia. Com o app aberto, o quadro é reenviado a cada 2 s no primeiro minuto e depois a cada 30 s, porque a placa pode ignorar os primeiros quadros logo após ligar.
 - Efeitos **animados** precisam do app aberto (visível ou na bandeja) para gerar os quadros a ~20 fps.
 - A prévia é ilustrativa: o contorno da placa mostra os 30 LEDs na ordem em que o controlador os recebe, não um mapa físico exato da luminária.
+
+## Idioma
+
+O app inteiro (janela, bandeja, avisos, mensagens de erro e log) está em português e inglês.
+
+- Até você escolher, ele segue o idioma do Windows: português se o Windows estiver em português, inglês nos demais casos.
+- Para trocar, abra **Ajustes → Idioma (Language)** e clique em **Português** ou **English**. A mudança vale na hora, sem reiniciar, e fica salva.
+- Mensagens que vêm do próprio Windows, como a descrição de um erro do sistema ou o seletor de cores, continuam no idioma do Windows.
 
 ## Consumo
 
@@ -90,7 +101,7 @@ Para desligar, use o interruptor **Iniciar com o Windows** em **Ajustes** (o app
 
 ## Como funciona (para curiosos)
 
-1. O executável embute o pacote de driver oficial `IntelXeGraphicI2cDeviceDriver` (versão 9.33.21.740) e confere os hashes SHA-256 antes de usar.
+1. O executável embute o pacote de driver oficial `IntelXeGraphicI2cDeviceDriver` (versão 9.33.21.740) e confere os hashes SHA-256 antes de usar. Os arquivos temporários ficam em `%WINDIR%\Temp`, onde um programa sem privilégio de administrador não consegue trocá-los.
 2. Ao conectar, o app publica o driver com `SetupCopyOEMInfW`, vincula-o ao dispositivo filho de I²C da GPU com `UpdateDriverForPlugAndPlayDevicesW` e abre `\\.\NF_I2C_BUS_00_0X0043`.
 3. Faz uma leitura de identificação (`0x00` → resposta de 16 bytes). Só continua se a assinatura começar com `ISK` e terminar com `AP` — na sua placa: `ISK0002 · FW 0002`.
 4. Cada quadro tem **95 bytes**: cabeçalho `00 53 02 1E 00` + 30 LEDs em ordem **G, R, B**. A escrita segue o mesmo fluxo do HAL oficial: abre a sessão periférica, envia o quadro, aguarda 50 ms, fecha a sessão.
@@ -131,7 +142,7 @@ Requisitos: Windows 10/11 x64, SDK do .NET 10 e PowerShell 5.1+.
 
 Na primeira vez, o script chama `get-driver.ps1`, que baixa o driver da MAXSUN da origem e confere os hashes SHA-256 (o driver não é redistribuído aqui). Depois ele gera um único `dist\RGBIcraft.exe` (autocontido, ~47 MB, não precisa de .NET instalado no PC de destino). O projeto também compila normalmente pela IDE (Visual Studio 2022 com carga de trabalho .NET Desktop) abrindo `src\RGBIcraft\RGBIcraft.csproj`.
 
-Testes do motor de luz (não precisam da placa nem do driver):
+Testes do motor de luz e do idioma (não precisam da placa nem do driver):
 
 ```powershell
 dotnet test tests\RGBIcraft.Tests
@@ -157,15 +168,30 @@ RGBIcraft/
 │  │  ├─ NativeMethods.cs          P/Invoke (kernel32, setupapi, newdev)
 │  │  ├─ StartupManager.cs         tarefa agendada de logon
 │  │  ├─ SettingsStore.cs          %LOCALAPPDATA%\RGBIcraft\settings.json
+│  │  ├─ Loc.cs                    idioma do app; textos em português e inglês
+│  │  ├─ AdminTemp.cs              arquivos temporários protegidos em %WINDIR%\Temp
 │  │  └─ Log.cs                    log de diagnóstico
 │  ├─ UI/                          janela, páginas, tema e controles desenhados à mão
 │  └─ Resources/                   ícone e pacote de driver embutido
-├─ tests/RGBIcraft.Tests/          testes do motor de luz
+├─ tests/RGBIcraft.Tests/          testes do motor de luz e do idioma
 ├─ tools/generate_icon.py          gerador do ícone
 ├─ docs/screenshot.png             captura usada neste guia
 ├─ THIRD_PARTY_NOTICES.md
 └─ LICENSE                         MIT (apenas o código do RGBIcraft)
 ```
+
+## English
+
+RGBIcraft controls the RGB lighting of the **MAXSUN Intel Arc B580 iCraft 12G** on Windows, without Maxsun Sync and without a MAXSUN motherboard. It loads MAXSUN's official I²C bridge driver only while the app is open and removes it on exit.
+
+- **Effects:** Solid, Gradient, Rainbow, Breathing, Wave, Comet and Custom (individual color for each of the 30 LEDs), with brightness, speed and a live preview.
+- **Language:** the app follows the Windows language (Portuguese or English). To change it, open **Settings → Language (Idioma)**; it switches right away.
+- **Tray and startup:** closing the window keeps the app in the tray, and by default it starts with Windows and reapplies your last lighting. Both can be turned off in **Settings**. To quit, use **Exit**.
+- **Build:** on Windows 10/11 x64 with the .NET 10 SDK, run `.\build.ps1`. It downloads the MAXSUN driver, checks its SHA-256 hashes and generates `dist\RGBIcraft.exe`. Run it as administrator; this is required to load the driver.
+- **Security:** the startup task runs the app as administrator without a UAC prompt, so keep the executable in a protected folder such as `C:\Program Files\RGBIcraft`.
+- **Compatibility:** only tested on the card above (PCI subsystem `8068:6688`). Close other RGB programs before using it. This project is not affiliated with MAXSUN or Intel.
+
+If something goes wrong, check `%LOCALAPPDATA%\RGBIcraft\rgbicraft.log`.
 
 ## Créditos
 

@@ -13,13 +13,16 @@ public class LightingEngineTests
     {
         private int _ignored = ignoredFrames;
         private int _writes;
+        private int _attempts;
 
         public volatile byte[]? Shown;
         public volatile bool Broken;
         public int Writes => Volatile.Read(ref _writes);
+        public int Attempts => Volatile.Read(ref _attempts);
 
         public void WriteFrame(byte[] frame)
         {
+            Interlocked.Increment(ref _attempts);
             if (Broken)
             {
                 throw new IOException("sem resposta");
@@ -90,6 +93,45 @@ public class LightingEngineTests
 
         Assert.True(Eventually(() => statuses.Contains(EngineStatus.Ok)));
         Assert.NotNull(device.Shown);
+    }
+
+    [Fact]
+    public void ChangingSettingsDoesNotSkipTheWaitAfterAFailure()
+    {
+        var device = new FakeDevice { Broken = true };
+        using var engine = new LightingEngine(device, new LightingSettings(), Fast);
+        engine.Start();
+        Assert.True(Eventually(() => device.Attempts > 0));
+
+        // Como arrastar um controle: muitas alterações dentro da espera de 300 ms.
+        for (var i = 0; i < 20; i++)
+        {
+            engine.Update(new LightingSettings { Brightness = i });
+            Thread.Sleep(5);
+        }
+
+        Assert.InRange(device.Attempts, 1, 3);
+    }
+
+    [Fact]
+    public void GoingBackToThePreviousColorAfterAFailureResendsIt()
+    {
+        var device = new FakeDevice();
+        var statuses = new System.Collections.Concurrent.ConcurrentQueue<EngineStatus>();
+        var never = new EngineTiming(TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        using var engine = new LightingEngine(device, new LightingSettings(), never);
+        engine.StatusChanged += statuses.Enqueue;
+        engine.Start();
+        Assert.True(Eventually(() => device.Shown is not null));
+
+        device.Broken = true;
+        engine.Update(new LightingSettings { PrimaryColor = new RgbColor(0, 0, 0xFF) });
+        Assert.True(Eventually(() => statuses.Contains(EngineStatus.Retrying)));
+        engine.Update(new LightingSettings());
+        device.Broken = false;
+
+        Assert.True(Eventually(() => statuses.Contains(EngineStatus.Ok)));
+        Assert.Equal(2, device.Writes);
     }
 
     [Fact]

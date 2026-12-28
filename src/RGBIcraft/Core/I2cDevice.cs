@@ -61,7 +61,7 @@ public sealed class I2cDevice : ILightDevice, IDisposable
         {
             var error = Marshal.GetLastWin32Error();
             handle.Dispose();
-            throw new Win32Exception(error, $"Não foi possível abrir {DevicePath}: {new Win32Exception(error).Message}");
+            throw new Win32Exception(error, Loc.T($"Não foi possível abrir {DevicePath}: {new Win32Exception(error).Message}", $"Could not open {DevicePath}: {new Win32Exception(error).Message}"));
         }
 
         return new I2cDevice(handle);
@@ -134,7 +134,7 @@ public sealed class I2cDevice : ILightDevice, IDisposable
             var rawEvent = NativeMethods.CreateEventW(IntPtr.Zero, true, false, null);
             if (rawEvent == IntPtr.Zero)
             {
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Não foi possível criar o evento de E/S.");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), Loc.T("Não foi possível criar o evento de E/S.", "Could not create the I/O event."));
             }
 
             var session = new Peripheral(device, new SafeWaitHandle(rawEvent, ownsHandle: true));
@@ -145,8 +145,8 @@ public sealed class I2cDevice : ILightDevice, IDisposable
             }
             catch
             {
-                session._closed = true;
-                session.Release();
+                // Envia o fechamento mesmo assim: a sessão anterior pode ter ficado aberta no driver.
+                session.Dispose();
                 throw;
             }
         }
@@ -166,7 +166,7 @@ public sealed class I2cDevice : ILightDevice, IDisposable
             var written = Await(started, error);
             if (written != (uint)data.Length)
             {
-                throw new IOException($"Escrita incompleta no controlador: {written}/{data.Length} bytes.");
+                throw new IOException(Loc.T($"Escrita incompleta no controlador: {written}/{data.Length} bytes.", $"Incomplete write to the controller: {written}/{data.Length} bytes."));
             }
         }
 
@@ -179,7 +179,7 @@ public sealed class I2cDevice : ILightDevice, IDisposable
             var read = Await(started, error);
             if (read != (uint)buffer.Length)
             {
-                throw new IOException($"Leitura incompleta do controlador: {read}/{buffer.Length} bytes.");
+                throw new IOException(Loc.T($"Leitura incompleta do controlador: {read}/{buffer.Length} bytes.", $"Incomplete read from the controller: {read}/{buffer.Length} bytes."));
             }
 
             Marshal.Copy(_buffer, buffer, 0, buffer.Length);
@@ -213,9 +213,11 @@ public sealed class I2cDevice : ILightDevice, IDisposable
                 var rawEvent = _event.DangerousGetHandle();
                 if (NativeMethods.WaitForSingleObject(rawEvent, IoTimeoutMs) != NativeMethods.WaitObject0)
                 {
+                    // Vale também se o cancelamento lançar, com o handle já descartado por outra thread.
+                    _ioStuck = true;
                     NativeMethods.CancelIoEx(_device._handle, _overlapped);
                     _ioStuck = NativeMethods.WaitForSingleObject(rawEvent, CancelTimeoutMs) != NativeMethods.WaitObject0;
-                    throw new TimeoutException("O controlador de luz não respondeu a tempo.");
+                    throw new TimeoutException(Loc.T("O controlador de luz não respondeu a tempo.", "The lighting controller did not respond in time."));
                 }
             }
 
@@ -246,7 +248,7 @@ public sealed class I2cDevice : ILightDevice, IDisposable
             {
                 if (Interlocked.Exchange(ref _closeFailureLogged, 1) == 0)
                 {
-                    Log.Warn($"Falha ao fechar a sessão periférica: {error.Message}");
+                    Log.Warn(Loc.T($"Falha ao fechar a sessão periférica: {error.Message}", $"Failed to close the peripheral session: {error.Message}"));
                 }
             }
             finally

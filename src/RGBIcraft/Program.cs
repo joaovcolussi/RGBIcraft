@@ -43,7 +43,7 @@ internal static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            Log.Error("Exceção não tratada: " + e.ExceptionObject);
+            Log.Error(Loc.T("Exceção não tratada: ", "Unhandled exception: ") + e.ExceptionObject);
         };
 
         MainForm? form = null;
@@ -54,14 +54,14 @@ internal static class Program
         }
         catch (Exception error)
         {
-            Log.Error("Erro fatal: " + error);
+            Log.Error(Loc.T("Erro fatal: ", "Fatal error: ") + error);
             form?.ForceCleanup();
             try
             {
                 MessageBox.Show(
-                    "O RGBIcraft encontrou um erro inesperado e precisou fechar.\n\n" +
+                    Loc.T("O RGBIcraft encontrou um erro inesperado e precisou fechar.\n\n", "RGBIcraft ran into an unexpected error and had to close.\n\n") +
                     error.Message +
-                    "\n\nDetalhes em: " + Log.DirectoryPath,
+                    Loc.T("\n\nDetalhes em: ", "\n\nDetails in: ") + Log.DirectoryPath,
                     "RGBIcraft",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
