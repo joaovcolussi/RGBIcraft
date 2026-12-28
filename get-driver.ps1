@@ -7,14 +7,17 @@
 
     Se o download falhar, baixe o ZIP pelo navegador e use:
         .\get-driver.ps1 -ZipPath C:\caminho\Light_Controller_Driver.zip
+
+    O instalador usa -DriverDir e -WorkDir para trabalhar só em pastas protegidas.
 #>
-param([string]$ZipPath)
+param([string]$ZipPath, [string]$DriverDir, [string]$WorkDir)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$DriverDir = Join-Path $Root 'src\RGBIcraft\Resources\Driver'
+if (-not $DriverDir) { $DriverDir = Join-Path $Root 'src\RGBIcraft\Resources\Driver' }
+if (-not $WorkDir) { $WorkDir = $env:TEMP }
 
 # O endereço oficial passou a servir outro driver, por isso o Internet Archive vem primeiro.
 $OfficialUrl = 'https://download.maxsun.com.cn:8443/vga/intel/Graphic_Light_Controller/Light_Controller_Driver.zip'
@@ -43,8 +46,17 @@ function Find-File([string]$Directory, [string]$Name) {
     return $file.FullName
 }
 
+$missing = $DriverHashes.Keys | Where-Object {
+    $path = Join-Path $DriverDir $_
+    -not (Test-Path -LiteralPath $path) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $DriverHashes[$_]
+}
+if (-not $missing) {
+    Write-Host "Driver ja conferido em $DriverDir"
+    return
+}
+
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$Work = Join-Path $env:TEMP ('rgbicraft-driver-' + [guid]::NewGuid().ToString('N'))
+$Work = Join-Path $WorkDir ('rgbicraft-driver-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $Work, $DriverDir | Out-Null
 
 try {
