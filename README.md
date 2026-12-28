@@ -157,6 +157,7 @@ RGBIcraft/
 │  │  ├─ NativeMethods.cs          P/Invoke (kernel32, setupapi, newdev)
 │  │  ├─ StartupManager.cs         tarefa agendada de logon
 │  │  ├─ SettingsStore.cs          %LOCALAPPDATA%\RGBIcraft\settings.json
+│  │  ├─ AdminTemp.cs              arquivos temporários protegidos em %WINDIR%\Temp
 │  │  └─ Log.cs                    log de diagnóstico
 │  ├─ UI/                          janela, páginas, tema e controles desenhados à mão
 │  └─ Resources/                   ícone e pacote de driver embutido

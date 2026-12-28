@@ -73,7 +73,7 @@ public sealed class DriverSession
             var sysBytes = ReadResource(assembly, SysResource, ExpectedSysSha256, "SYS");
             var catBytes = ReadResource(assembly, CatResource, ExpectedCatSha256, "CAT");
 
-            tempDir = Path.Combine(Path.GetTempPath(), "RGBIcraft", $"driver-{Environment.ProcessId}-{Guid.NewGuid():N}");
+            tempDir = AdminTemp.NewPath("driver");
             Directory.CreateDirectory(tempDir);
             var sourceInf = Path.Combine(tempDir, InfName);
             File.WriteAllBytes(sourceInf, infBytes);

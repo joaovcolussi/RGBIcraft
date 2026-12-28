@@ -576,7 +576,7 @@ internal sealed class MainForm : Form
         _connectView.ShowConnecting("Reconectando ao controlador de luz…");
         ShowCurrentPage();
 
-        _teardownTask = Task.Run(() =>
+        var teardownTask = Task.Run(() =>
         {
             try
             {
@@ -591,14 +591,16 @@ internal sealed class MainForm : Form
                 Log.Warn($"Falha ao encerrar a sessão anterior: {error.Message}");
             }
         });
-        await _teardownTask;
-
-        _connecting = false;
-        if (_exiting)
+        _teardownTask = teardownTask;
+        await teardownTask;
+        if (_exiting || _teardownTask != teardownTask)
         {
+            // O encerramento já assumiu esta desmontagem.
             return;
         }
 
+        _teardownTask = null;
+        _connecting = false;
         if (ScheduleRetry() is null)
         {
             _sidebar.SetDevice("SEM CONEXÃO", Theme.Danger, "placa sem resposta");
@@ -639,6 +641,7 @@ internal sealed class MainForm : Form
             _exiting = false;
             _cleanedUp = false;
             _retryAttempt = 0;
+            _lightingPage.SetPreviewActive(Visible);
             BeginConnect();
         }
     }
@@ -950,6 +953,7 @@ internal sealed class MainForm : Form
             // A conexão falhou e já limpou o que havia criado.
         }
 
+        _teardownTask = null;
         _connectTask = null;
         _connecting = false;
     }

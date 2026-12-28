@@ -103,7 +103,7 @@ public static class StartupManager
                        </Task>
                        """;
 
-            var temp = Path.Combine(Path.GetTempPath(), $"RGBIcraft-task-{Guid.NewGuid():N}.xml");
+            var temp = AdminTemp.NewPath("task") + ".xml";
             try
             {
                 File.WriteAllText(temp, xml, Encoding.Unicode);

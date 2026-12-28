@@ -145,8 +145,8 @@ public sealed class I2cDevice : ILightDevice, IDisposable
             }
             catch
             {
-                session._closed = true;
-                session.Release();
+                // Envia o fechamento mesmo assim: a sessão anterior pode ter ficado aberta no driver.
+                session.Dispose();
                 throw;
             }
         }
@@ -213,6 +213,8 @@ public sealed class I2cDevice : ILightDevice, IDisposable
                 var rawEvent = _event.DangerousGetHandle();
                 if (NativeMethods.WaitForSingleObject(rawEvent, IoTimeoutMs) != NativeMethods.WaitObject0)
                 {
+                    // Vale também se o cancelamento lançar, com o handle já descartado por outra thread.
+                    _ioStuck = true;
                     NativeMethods.CancelIoEx(_device._handle, _overlapped);
                     _ioStuck = NativeMethods.WaitForSingleObject(rawEvent, CancelTimeoutMs) != NativeMethods.WaitObject0;
                     throw new TimeoutException("O controlador de luz não respondeu a tempo.");

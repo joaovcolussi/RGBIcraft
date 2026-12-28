@@ -185,6 +185,9 @@ public sealed class LightingEngine : IDisposable
                 {
                     failures++;
                     reportedRecovery = true;
+
+                    // Não se sabe o que a placa mostra agora; reenvia mesmo que a cor volte à anterior.
+                    nextRefresh = TimeSpan.Zero;
                     if (failures == 1 || failures == FaultThreshold)
                     {
                         Log.Error($"Falha ao enviar quadro ({failures}): {error.Message}");
@@ -192,14 +195,14 @@ public sealed class LightingEngine : IDisposable
 
                     StatusChanged?.Invoke(failures >= FaultThreshold ? EngineStatus.Fault : EngineStatus.Retrying);
 
+                    // Update também acorda a espera; sem o prazo, arrastar um controle a anularia.
+                    var retryAt = _clock.Elapsed + TimeSpan.FromMilliseconds(failures >= FaultThreshold ? 1000 : 300);
                     lock (_gate)
                     {
-                        if (_stop)
+                        while (!_stop && retryAt - _clock.Elapsed is { } wait && wait > TimeSpan.Zero)
                         {
-                            break;
+                            Monitor.Wait(_gate, (int)Math.Ceiling(wait.TotalMilliseconds));
                         }
-
-                        Monitor.Wait(_gate, failures >= FaultThreshold ? 1000 : 300);
                     }
 
                     continue;
