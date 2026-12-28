@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using RGBIcraft.Core;
 
 namespace RGBIcraft.UI.Controls;
 
@@ -26,7 +27,7 @@ internal sealed class ModernSlider : Control
         BackColor = Theme.Surface;
         TabStop = true;
         Size = new Size(300, 32);
-        AccessibleName = "Controle deslizante";
+        Loc.Bind(() => AccessibleName = Loc.T("Controle deslizante", "Slider"));
     }
 
     public void SetValueSilent(int value)

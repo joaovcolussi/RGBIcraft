@@ -72,6 +72,7 @@ internal sealed class MainForm : Form
         _startHidden = startHidden;
         _settings = SettingsStore.Load();
         _settings.Normalize();
+        Loc.Set(_settings.Language);
 
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -91,7 +92,7 @@ internal sealed class MainForm : Form
         }
         catch (Exception error)
         {
-            Log.Warn($"Não foi possível carregar o ícone: {error.Message}");
+            Log.Warn(Loc.T($"Não foi possível carregar o ícone: {error.Message}", $"Could not load the icon: {error.Message}"));
         }
 
         _sidebar = new Sidebar
@@ -116,6 +117,7 @@ internal sealed class MainForm : Form
             Visible = false,
         };
         _settingsPage.SettingsChanged += OnSettingsChanged;
+        _settingsPage.LanguageSelected += OnLanguageSelected;
         Controls.Add(_settingsPage);
 
         _connectView = new ConnectView
@@ -123,7 +125,7 @@ internal sealed class MainForm : Form
             Location = new Point(256, 82),
         };
         _connectView.RetryRequested += RetryNow;
-        _connectView.ShowConnecting("Preparando o driver temporário…");
+        _connectView.ShowConnecting(Loc.T("Preparando o driver temporário…", "Preparing the temporary driver…"));
         Controls.Add(_connectView);
 
         _powerControl = new PowerControl
@@ -173,7 +175,7 @@ internal sealed class MainForm : Form
 
         ShowCurrentPage();
         UpdateHeaderForPage();
-        Log.Info($"Aplicativo iniciado (oculto={startHidden}).");
+        Log.Info(Loc.T($"Aplicativo iniciado (oculto={startHidden}).", $"Application started (hidden={startHidden})."));
     }
 
     protected override CreateParams CreateParams
@@ -237,7 +239,7 @@ internal sealed class MainForm : Form
         var ok = await Task.Run(() => StartupManager.SetEnabled(true, out var error) ? (true, null) : (false, error));
         if (!ok.Item1)
         {
-            Log.Warn($"Não foi possível atualizar a tarefa de inicialização: {ok.Item2}");
+            Log.Warn(Loc.T($"Não foi possível atualizar a tarefa de inicialização: {ok.Item2}", $"Could not update the startup task: {ok.Item2}"));
             PostToUi(() =>
             {
                 if (_exiting)
@@ -265,18 +267,26 @@ internal sealed class MainForm : Form
             Padding = new Padding(4, 5, 4, 5),
         };
 
-        _trayOpenItem = new ToolStripMenuItem("Abrir RGBIcraft");
+        _trayOpenItem = new ToolStripMenuItem();
         _trayOpenItem.Font = new Font(_trayMenu.Font, FontStyle.Bold);
         _trayOpenItem.Click += (_, _) => ShowFromTray();
 
-        _trayOnItem = new ToolStripMenuItem("Ligar luzes");
+        _trayOnItem = new ToolStripMenuItem();
         _trayOnItem.Click += (_, _) => SetPowerFromTray(true);
 
-        _trayOffItem = new ToolStripMenuItem("Desligar luzes");
+        _trayOffItem = new ToolStripMenuItem();
         _trayOffItem.Click += (_, _) => SetPowerFromTray(false);
 
-        var exitItem = new ToolStripMenuItem("Sair");
+        var exitItem = new ToolStripMenuItem();
         exitItem.Click += (_, _) => ExitApp();
+
+        Loc.Bind(() =>
+        {
+            _trayOpenItem.Text = Loc.T("Abrir RGBIcraft", "Open RGBIcraft");
+            _trayOnItem.Text = Loc.T("Ligar luzes", "Turn lights on");
+            _trayOffItem.Text = Loc.T("Desligar luzes", "Turn lights off");
+            exitItem.Text = Loc.T("Sair", "Exit");
+        });
 
         _trayMenu.Items.Add(_trayOpenItem);
         _trayMenu.Items.Add(new ToolStripSeparator());
@@ -288,7 +298,7 @@ internal sealed class MainForm : Form
         {
             if (_trayOpenItem is not null)
             {
-                _trayOpenItem.Text = Visible ? "Mostrar RGBIcraft" : "Abrir RGBIcraft";
+                _trayOpenItem.Text = Visible ? Loc.T("Mostrar RGBIcraft", "Show RGBIcraft") : Loc.T("Abrir RGBIcraft", "Open RGBIcraft");
             }
 
             if (_trayOnItem is not null)
@@ -358,14 +368,14 @@ internal sealed class MainForm : Form
         }
         catch (Exception error)
         {
-            Log.Warn($"Não foi possível criar os sinais do aplicativo: {error.Message}");
+            Log.Warn(Loc.T($"Não foi possível criar os sinais do aplicativo: {error.Message}", $"Could not create the application signals: {error.Message}"));
         }
     }
 
     private static Icon LoadEmbeddedIcon()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico")
-                           ?? throw new InvalidOperationException("Ícone embutido não encontrado.");
+                           ?? throw new InvalidOperationException(Loc.T("Ícone embutido não encontrado.", "Embedded icon not found."));
         return new Icon(stream);
     }
 
@@ -427,12 +437,12 @@ internal sealed class MainForm : Form
         _connected = false;
         _lightingPage.Visible = false;
         _settingsPage.Visible = false;
-        _connectView.ShowConnecting("Preparando o driver temporário…");
+        _connectView.ShowConnecting(Loc.T("Preparando o driver temporário…", "Preparing the temporary driver…"));
         _connectView.Visible = true;
         _connectView.BringToFront();
         _powerControl.Enabled = false;
-        _sidebar.SetDevice("CONECTANDO…", Theme.Warning, "preparando o controlador");
-        SetTrayText("RGBIcraft — conectando…");
+        _sidebar.SetDevice(Loc.T("CONECTANDO…", "CONNECTING…"), Theme.Warning, Loc.T("preparando o controlador", "preparing the controller"));
+        SetTrayText(Loc.T("RGBIcraft — conectando…", "RGBIcraft — connecting…"));
 
         DriverSession? acquired = null;
         LightingEngine? newEngine = null;
@@ -475,7 +485,7 @@ internal sealed class MainForm : Form
 
             _connected = true;
             _connecting = false;
-            _sidebar.SetDevice("PLACA CONECTADA", Theme.Success, $"30 LEDs · {_probe.FirmwareLabel}");
+            _sidebar.SetDevice(Loc.T("PLACA CONECTADA", "CARD CONNECTED"), Theme.Success, $"30 LEDs · {_probe.FirmwareLabel}");
             _settingsPage.SetDeviceInfo(_probe.Signature, _probe.FirmwareLabel);
             _powerControl.SetCheckedSilent(_settings.Power);
             _powerControl.Enabled = true;
@@ -483,7 +493,7 @@ internal sealed class MainForm : Form
             SetTrayText("RGBIcraft — Arc B580 iCraft");
             ShowCurrentPage();
             _lightingPage.SetEngineStatus(EngineStatus.Ok);
-            Log.Info("Sessão conectada e motor de iluminação iniciado.");
+            Log.Info(Loc.T("Sessão conectada e motor de iluminação iniciado.", "Session connected and lighting engine started."));
             if (!Visible)
             {
                 ScheduleMemoryTrim();
@@ -506,14 +516,14 @@ internal sealed class MainForm : Form
             _connecting = false;
             _connected = false;
             var message = DescribeError(error);
-            Log.Error("Falha ao conectar: " + message);
+            Log.Error(Loc.T("Falha ao conectar: ", "Failed to connect: ") + message);
             if (ScheduleRetry() is { } delay)
             {
-                message += $"\n\nNova tentativa automática em {delay} s.";
+                message += Loc.T($"\n\nNova tentativa automática em {delay} s.", $"\n\nRetrying automatically in {delay} s.");
             }
 
-            _sidebar.SetDevice("SEM CONEXÃO", Theme.Danger, "driver não carregado");
-            SetTrayText("RGBIcraft — sem conexão");
+            _sidebar.SetDevice(Loc.T("SEM CONEXÃO", "NOT CONNECTED"), Theme.Danger, Loc.T("driver não carregado", "driver not loaded"));
+            SetTrayText(Loc.T("RGBIcraft — sem conexão", "RGBIcraft — not connected"));
             _connectView.ShowError(message);
             ShowCurrentPage();
         }
@@ -540,7 +550,7 @@ internal sealed class MainForm : Form
         _retryTimer.Stop();
         _retryTimer.Interval = delay * 1000;
         _retryTimer.Start();
-        Log.Info($"Nova tentativa de conexão em {delay} s ({_retryAttempt}/{RetryDelaysSeconds.Length}).");
+        Log.Info(Loc.T($"Nova tentativa de conexão em {delay} s ({_retryAttempt}/{RetryDelaysSeconds.Length}).", $"Next connection attempt in {delay} s ({_retryAttempt}/{RetryDelaysSeconds.Length})."));
         return delay;
     }
 
@@ -552,7 +562,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        Log.Warn("Dispositivo sem resposta; refazendo a sessão com o controlador.");
+        Log.Warn(Loc.T("Dispositivo sem resposta; refazendo a sessão com o controlador.", "Device not responding; rebuilding the controller session."));
         var engine = _engine;
         var session = _session;
         _engine = null;
@@ -571,9 +581,9 @@ internal sealed class MainForm : Form
         }
 
         _powerControl.Enabled = false;
-        _sidebar.SetDevice("RECONECTANDO", Theme.Warning, "preparando o controlador");
-        SetTrayText("RGBIcraft — reconectando…");
-        _connectView.ShowConnecting("Reconectando ao controlador de luz…");
+        _sidebar.SetDevice(Loc.T("RECONECTANDO", "RECONNECTING"), Theme.Warning, Loc.T("preparando o controlador", "preparing the controller"));
+        SetTrayText(Loc.T("RGBIcraft — reconectando…", "RGBIcraft — reconnecting…"));
+        _connectView.ShowConnecting(Loc.T("Reconectando ao controlador de luz…", "Reconnecting to the lighting controller…"));
         ShowCurrentPage();
 
         var teardownTask = Task.Run(() =>
@@ -583,12 +593,12 @@ internal sealed class MainForm : Form
                 engine?.Dispose();
                 if (session.Cleanup() is { } warning)
                 {
-                    Log.Warn("Limpeza do driver: " + warning);
+                    Log.Warn(Loc.T("Limpeza do driver: ", "Driver cleanup: ") + warning);
                 }
             }
             catch (Exception error)
             {
-                Log.Warn($"Falha ao encerrar a sessão anterior: {error.Message}");
+                Log.Warn(Loc.T($"Falha ao encerrar a sessão anterior: {error.Message}", $"Failed to end the previous session: {error.Message}"));
             }
         });
         _teardownTask = teardownTask;
@@ -603,9 +613,9 @@ internal sealed class MainForm : Form
         _connecting = false;
         if (ScheduleRetry() is null)
         {
-            _sidebar.SetDevice("SEM CONEXÃO", Theme.Danger, "placa sem resposta");
-            SetTrayText("RGBIcraft — sem conexão");
-            _connectView.ShowError("A placa parou de responder. Clique em Tentar novamente.");
+            _sidebar.SetDevice(Loc.T("SEM CONEXÃO", "NOT CONNECTED"), Theme.Danger, Loc.T("placa sem resposta", "card not responding"));
+            SetTrayText(Loc.T("RGBIcraft — sem conexão", "RGBIcraft — not connected"));
+            _connectView.ShowError(Loc.T("A placa parou de responder. Clique em Tentar novamente.", "The card stopped responding. Click Try again."));
         }
     }
 
@@ -616,7 +626,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        Log.Info("Windows voltou da suspensão; reenviando a iluminação.");
+        Log.Info(Loc.T("Windows voltou da suspensão; reenviando a iluminação.", "Windows resumed from sleep; resending the lighting."));
         if (_engine is not null)
         {
             _engine.RequestRefresh();
@@ -671,6 +681,15 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void OnLanguageSelected(AppLanguage language)
+    {
+        _settings.Language = language;
+        Loc.Set(language);
+        ShowEngineStatus(_engineStatus);
+        Invalidate(true);
+        OnSettingsChanged();
+    }
+
     private void OnPowerChanged(bool value)
     {
         if (_exiting)
@@ -681,7 +700,7 @@ internal sealed class MainForm : Form
         _settings.Power = value;
         _lightingPage.RefreshFromSettings();
         OnSettingsChanged();
-        Log.Info($"Luzes {(value ? "ligadas" : "desligadas")} pelo botão principal.");
+        Log.Info(Loc.T($"Luzes {(value ? "ligadas" : "desligadas")} pelo botão principal.", $"Lights turned {(value ? "on" : "off")} from the main switch."));
     }
 
     private void SetPowerFromTray(bool value)
@@ -695,7 +714,7 @@ internal sealed class MainForm : Form
         _powerControl.SetCheckedSilent(value);
         _lightingPage.RefreshFromSettings();
         OnSettingsChanged();
-        Log.Info($"Luzes {(value ? "ligadas" : "desligadas")} pela bandeja.");
+        Log.Info(Loc.T($"Luzes {(value ? "ligadas" : "desligadas")} pela bandeja.", $"Lights turned {(value ? "on" : "off")} from the tray."));
     }
 
     private void OnEngineStatusChanged(EngineStatus status)
@@ -716,21 +735,26 @@ internal sealed class MainForm : Form
                 return;
             }
 
-            _lightingPage.SetEngineStatus(status);
-            var suffix = _probe is not null ? $"30 LEDs · {_probe.FirmwareLabel}" : "30 LEDs";
-            switch (status)
-            {
-                case EngineStatus.Fault:
-                    _sidebar.SetDevice("SEM COMUNICAÇÃO", Theme.Danger, suffix);
-                    break;
-                case EngineStatus.Retrying:
-                    _sidebar.SetDevice("RECONECTANDO", Theme.Warning, suffix);
-                    break;
-                default:
-                    _sidebar.SetDevice("PLACA CONECTADA", Theme.Success, suffix);
-                    break;
-            }
+            ShowEngineStatus(status);
         });
+    }
+
+    private void ShowEngineStatus(EngineStatus status)
+    {
+        _lightingPage.SetEngineStatus(status);
+        var suffix = _probe is not null ? $"30 LEDs · {_probe.FirmwareLabel}" : "30 LEDs";
+        switch (status)
+        {
+            case EngineStatus.Fault:
+                _sidebar.SetDevice(Loc.T("SEM COMUNICAÇÃO", "NO COMMUNICATION"), Theme.Danger, suffix);
+                break;
+            case EngineStatus.Retrying:
+                _sidebar.SetDevice(Loc.T("RECONECTANDO", "RECONNECTING"), Theme.Warning, suffix);
+                break;
+            default:
+                _sidebar.SetDevice(Loc.T("PLACA CONECTADA", "CARD CONNECTED"), Theme.Success, suffix);
+                break;
+        }
     }
 
     private void PostToUi(Action action)
@@ -786,8 +810,8 @@ internal sealed class MainForm : Form
             _balloonShown = true;
             _notifyIcon.ShowBalloonTip(
                 4000,
-                "RGBIcraft continua ativo",
-                "Os efeitos seguem rodando na bandeja. Clique no ícone para reabrir ou use o menu para sair.",
+                Loc.T("RGBIcraft continua ativo", "RGBIcraft is still running"),
+                Loc.T("Os efeitos seguem rodando na bandeja. Clique no ícone para reabrir ou use o menu para sair.", "Effects keep running in the tray. Click the icon to reopen or use the menu to exit."),
                 ToolTipIcon.Info);
         }
     }
@@ -853,11 +877,11 @@ internal sealed class MainForm : Form
             using var process = Process.GetCurrentProcess();
             _ = EmptyWorkingSet(process.Handle);
             process.Refresh();
-            Log.Info($"Memória liberada em segundo plano (working set {process.WorkingSet64 / (1024 * 1024)} MB).");
+            Log.Info(Loc.T($"Memória liberada em segundo plano (working set {process.WorkingSet64 / (1024 * 1024)} MB).", $"Memory released in the background (working set {process.WorkingSet64 / (1024 * 1024)} MB)."));
         }
         catch (Exception error)
         {
-            Log.Warn($"Não foi possível liberar memória em segundo plano: {error.Message}");
+            Log.Warn(Loc.T($"Não foi possível liberar memória em segundo plano: {error.Message}", $"Could not release memory in the background: {error.Message}"));
         }
     }
 
@@ -918,20 +942,23 @@ internal sealed class MainForm : Form
         _connected = false;
         if (warning is not null)
         {
-            Log.Warn("Limpeza do driver: " + warning);
+            Log.Warn(Loc.T("Limpeza do driver: ", "Driver cleanup: ") + warning);
             if (showWarning)
             {
                 MessageBox.Show(
                     this,
-                    "O driver temporário não pôde ser removido por completo:\n\n" + warning +
-                    "\n\nEle será removido automaticamente na próxima vez que o RGBIcraft for aberto.",
+                    Loc.T("O driver temporário não pôde ser removido por completo:\n\n", "The temporary driver could not be fully removed:\n\n") +
+                    warning +
+                    Loc.T(
+                        "\n\nEle será removido automaticamente na próxima vez que o RGBIcraft for aberto.",
+                        "\n\nIt will be removed automatically the next time RGBIcraft is opened."),
                     "RGBIcraft",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
             }
         }
 
-        Log.Info("Sessão encerrada.");
+        Log.Info(Loc.T("Sessão encerrada.", "Session ended."));
     }
 
     /// <summary>
@@ -1016,10 +1043,10 @@ internal sealed class MainForm : Form
         // Brilho decorativo atrás do cabeçalho.
         Theme.DrawRadialGlow(g, new RectangleF(600f, -260f, 720f, 400f), Color.FromArgb(22, Theme.AccentViolet), Color.FromArgb(0, Theme.AccentViolet));
 
-        var title = _currentPage == 0 ? "Iluminação" : "Ajustes";
+        var title = _currentPage == 0 ? Loc.T("Iluminação", "Lighting") : Loc.T("Ajustes", "Settings");
         var subtitle = _currentPage == 0
-            ? "Escolha um efeito, ajuste as cores e veja na hora."
-            : "Comportamento do app, inicialização e driver.";
+            ? Loc.T("Escolha um efeito, ajuste as cores e veja na hora.", "Pick an effect, adjust the colors and see it right away.")
+            : Loc.T("Comportamento do app, inicialização e driver.", "App behavior, startup and driver.");
         Theme.DrawText(g, title, Theme.H1, Theme.TextPrimary, 256f, 11f, 620f, 36f);
         Theme.DrawText(g, subtitle, Theme.Small, Theme.TextMuted, 257f, 47f, 600f, 18f);
     }

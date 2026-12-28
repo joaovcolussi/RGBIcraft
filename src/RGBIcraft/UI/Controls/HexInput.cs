@@ -17,7 +17,7 @@ internal sealed class HexInput : Control
             ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.ResizeRedraw, true);
         BackColor = Theme.Surface;
-        AccessibleName = "Código de cor hexadecimal";
+        Loc.Bind(() => AccessibleName = Loc.T("Código de cor hexadecimal", "Hexadecimal color code"));
 
         _box = new TextBox
         {

@@ -175,7 +175,7 @@ public sealed class LightingEngine : IDisposable
 
                     if (failures > 0 || reportedRecovery)
                     {
-                        Log.Info("Comunicação com o controlador restabelecida.");
+                        Log.Info(Loc.T("Comunicação com o controlador restabelecida.", "Communication with the controller restored."));
                         failures = 0;
                         reportedRecovery = false;
                         StatusChanged?.Invoke(EngineStatus.Ok);
@@ -190,7 +190,7 @@ public sealed class LightingEngine : IDisposable
                     nextRefresh = TimeSpan.Zero;
                     if (failures == 1 || failures == FaultThreshold)
                     {
-                        Log.Error($"Falha ao enviar quadro ({failures}): {error.Message}");
+                        Log.Error(Loc.T($"Falha ao enviar quadro ({failures}): {error.Message}", $"Failed to send frame ({failures}): {error.Message}"));
                     }
 
                     StatusChanged?.Invoke(failures >= FaultThreshold ? EngineStatus.Fault : EngineStatus.Retrying);

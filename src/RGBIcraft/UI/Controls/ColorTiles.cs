@@ -12,8 +12,8 @@ internal sealed class ColorTiles : Control
 
     private RgbColor _first = RgbColor.Black;
     private RgbColor _second = RgbColor.Black;
-    private string _firstLabel = "Cor principal";
-    private string _secondLabel = "Cor secundária";
+    private string _firstLabel = string.Empty;
+    private string _secondLabel = string.Empty;
     private bool _showSecond;
     private int _selectedSlot;
     private int _hoverSlot = -1;
@@ -28,7 +28,7 @@ internal sealed class ColorTiles : Control
         BackColor = Theme.Surface;
         TabStop = true;
         Size = new Size(310, 66);
-        AccessibleName = "Cores do efeito";
+        Loc.Bind(() => AccessibleName = Loc.T("Cores do efeito", "Effect colors"));
     }
 
     public void Configure(string firstLabel, string secondLabel, bool showSecond)

@@ -35,8 +35,11 @@ internal sealed class EffectChip : Control
         BackColor = Theme.Background;
         TabStop = true;
         Cursor = Cursors.Hand;
-        AccessibleName = $"Efeito {EffectCatalog.Name(mode)}";
-        AccessibleDescription = EffectCatalog.Description(mode);
+        Loc.Bind(() =>
+        {
+            AccessibleName = Loc.T($"Efeito {EffectCatalog.Name(mode)}", $"{EffectCatalog.Name(mode)} effect");
+            AccessibleDescription = EffectCatalog.Description(mode);
+        });
         Size = new Size(121, 58);
     }
 

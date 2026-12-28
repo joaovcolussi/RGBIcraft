@@ -87,7 +87,6 @@ internal sealed class LightingPage : Control
 
         _chooseNormal = new PillButton
         {
-            Label = "Escolher…",
             Style = PillButtonStyle.Secondary,
             BackColor = Theme.Surface,
             Location = new Point(442, 352),
@@ -119,7 +118,6 @@ internal sealed class LightingPage : Control
 
         _chooseCustom = new PillButton
         {
-            Label = "Escolher…",
             Style = PillButtonStyle.Secondary,
             BackColor = Theme.Surface,
             Location = new Point(426, 480),
@@ -130,7 +128,6 @@ internal sealed class LightingPage : Control
 
         _fillAllButton = new PillButton
         {
-            Label = "Preencher tudo",
             Style = PillButtonStyle.Ghost,
             BackColor = Theme.Surface,
             Location = new Point(22, 460),
@@ -141,7 +138,6 @@ internal sealed class LightingPage : Control
 
         _rainbowFillButton = new PillButton
         {
-            Label = "Arco-íris",
             Style = PillButtonStyle.Ghost,
             BackColor = Theme.Surface,
             Location = new Point(162, 460),
@@ -182,7 +178,13 @@ internal sealed class LightingPage : Control
         };
         Controls.Add(_speedSlider);
 
-        SyncAll();
+        Loc.Bind(() =>
+        {
+            _chooseNormal.Label = _chooseCustom.Label = Loc.T("Escolher…", "Choose…");
+            _fillAllButton.Label = Loc.T("Preencher tudo", "Fill all");
+            _rainbowFillButton.Label = Loc.T("Arco-íris", "Rainbow");
+            SyncAll();
+        });
     }
 
     public void SetEngineStatus(EngineStatus status)
@@ -375,9 +377,9 @@ internal sealed class LightingPage : Control
             {
                 var (firstLabel, secondLabel) = _settings.Mode switch
                 {
-                    EffectMode.Gradient => ("Cor inicial", "Cor final"),
-                    EffectMode.Wave => ("Onda A", "Onda B"),
-                    _ => ("Cor principal", ""),
+                    EffectMode.Gradient => (Loc.T("Cor inicial", "Start color"), Loc.T("Cor final", "End color")),
+                    EffectMode.Wave => (Loc.T("Onda A", "Wave A"), Loc.T("Onda B", "Wave B")),
+                    _ => (Loc.T("Cor principal", "Main color"), ""),
                 };
                 _tiles.Configure(firstLabel, secondLabel, showSecond);
                 SyncColorSelection();
@@ -445,7 +447,7 @@ internal sealed class LightingPage : Control
         var custom = _settings.Mode == EffectMode.Custom;
 
         // Seção de efeitos.
-        Theme.DrawText(g, "EFEITO", Theme.Micro, Theme.TextDim, 2f, 214f, 100f, 16f, StringAlignment.Near, StringAlignment.Center);
+        Theme.DrawText(g, Loc.T("EFEITO", "EFFECT"), Theme.Micro, Theme.TextDim, 2f, 214f, 100f, 16f, StringAlignment.Near, StringAlignment.Center);
         Theme.DrawText(
             g,
             EffectCatalog.Description(_settings.Mode),
@@ -465,17 +467,17 @@ internal sealed class LightingPage : Control
 
         if (custom)
         {
-            Theme.DrawText(g, "Cores por LED", Theme.CardTitle, Theme.TextPrimary, 22f, 322f, 240f, 22f);
-            Theme.DrawText(g, "Selecione um LED e escolha a cor.", Theme.Small, Theme.TextMuted, 22f, 345f, 260f, 18f);
-            Theme.DrawText(g, "Clique também nos LEDs da prévia.", Theme.Small, Theme.TextMuted, 22f, 512f, 280f, 18f);
+            Theme.DrawText(g, Loc.T("Cores por LED", "Colors per LED"), Theme.CardTitle, Theme.TextPrimary, 22f, 322f, 240f, 22f);
+            Theme.DrawText(g, Loc.T("Selecione um LED e escolha a cor.", "Select an LED and choose its color."), Theme.Small, Theme.TextMuted, 22f, 345f, 260f, 18f);
+            Theme.DrawText(g, Loc.T("Clique também nos LEDs da prévia.", "You can also click the preview LEDs."), Theme.Small, Theme.TextMuted, 22f, 512f, 280f, 18f);
 
             using var divider = new Pen(Theme.BorderSoft, 1f);
             g.DrawLine(divider, 305.5f, 334f, 305.5f, 558f);
 
-            Theme.DrawText(g, "LED SELECIONADO", Theme.Micro, Theme.TextDim, 322f, 323f, 150f, 14f);
+            Theme.DrawText(g, Loc.T("LED SELECIONADO", "SELECTED LED"), Theme.Micro, Theme.TextDim, 322f, 323f, 150f, 14f);
             Theme.DrawText(g, $"LED {_selectedLed + 1:00}", Theme.H2, Theme.TextPrimary, 322f, 340f, 130f, 26f);
-            Theme.DrawText(g, "CORES RÁPIDAS", Theme.Micro, Theme.TextDim, 322f, 383f, 216f, 14f);
-            Theme.DrawText(g, "A cor é aplicada só neste LED.", Theme.Small, Theme.TextMuted, 322f, 526f, 216f, 18f);
+            Theme.DrawText(g, Loc.T("CORES RÁPIDAS", "QUICK COLORS"), Theme.Micro, Theme.TextDim, 322f, 383f, 216f, 14f);
+            Theme.DrawText(g, Loc.T("A cor é aplicada só neste LED.", "The color applies to this LED only."), Theme.Small, Theme.TextMuted, 322f, 526f, 216f, 18f);
 
             var swatchColor = Theme.ToColor(_settings.CustomColors[_selectedLed]);
             var swatchRect = new RectangleF(482f, 329f, 46f, 46f);
@@ -489,10 +491,10 @@ internal sealed class LightingPage : Control
         }
         else
         {
-            Theme.DrawText(g, "Cores", Theme.CardTitle, Theme.TextPrimary, 22f, 322f, 240f, 22f);
-            Theme.DrawText(g, "CORES RÁPIDAS", Theme.Micro, Theme.TextDim, 22f, 432f, 180f, 14f);
-            Theme.DrawText(g, "Clique em uma cor ou digite o hexadecimal", Theme.Small, Theme.TextMuted, 252f, 430f, 278f, 18f, StringAlignment.Far, StringAlignment.Center);
-            Theme.DrawText(g, "PRÉVIA DO EFEITO", Theme.Micro, Theme.TextDim, 22f, 505f, 220f, 14f);
+            Theme.DrawText(g, Loc.T("Cores", "Colors"), Theme.CardTitle, Theme.TextPrimary, 22f, 322f, 240f, 22f);
+            Theme.DrawText(g, Loc.T("CORES RÁPIDAS", "QUICK COLORS"), Theme.Micro, Theme.TextDim, 22f, 432f, 180f, 14f);
+            Theme.DrawText(g, Loc.T("Clique em uma cor ou digite o hexadecimal", "Click a color or type the hex code"), Theme.Small, Theme.TextMuted, 252f, 430f, 278f, 18f, StringAlignment.Far, StringAlignment.Center);
+            Theme.DrawText(g, Loc.T("PRÉVIA DO EFEITO", "EFFECT PREVIEW"), Theme.Micro, Theme.TextDim, 22f, 505f, 220f, 14f);
 
             // Faixa de prévia do efeito.
             var strip = new RectangleF(22f, 526f, 508f, 12f);
@@ -526,16 +528,16 @@ internal sealed class LightingPage : Control
         var rightCard = new RectangleF(568.5f, 310.5f, 327f, 271f);
         Theme.FillRounded(g, rightCard, 18f, Theme.Surface);
         Theme.DrawRounded(g, rightCard, 18f, Theme.Border, 1.2f);
-        Theme.DrawText(g, "Brilho e ritmo", Theme.CardTitle, Theme.TextPrimary, 590f, 322f, 260f, 22f);
+        Theme.DrawText(g, Loc.T("Brilho e ritmo", "Brightness and pace"), Theme.CardTitle, Theme.TextPrimary, 590f, 322f, 260f, 22f);
 
-        Theme.DrawText(g, "Brilho", Theme.BodyStrong, Theme.TextSecondary, 590f, 350f, 160f, 20f);
+        Theme.DrawText(g, Loc.T("Brilho", "Brightness"), Theme.BodyStrong, Theme.TextSecondary, 590f, 350f, 160f, 20f);
         Theme.DrawText(g, $"{_settings.Brightness}%", Theme.Value, Theme.TextPrimary, 774f, 348f, 100f, 22f, StringAlignment.Far, StringAlignment.Center);
 
         var animated = EffectCatalog.IsAnimated(_settings.Mode);
-        Theme.DrawText(g, "Velocidade", Theme.BodyStrong, animated ? Theme.TextSecondary : Theme.TextMuted, 590f, 429f, 160f, 20f);
+        Theme.DrawText(g, Loc.T("Velocidade", "Speed"), Theme.BodyStrong, animated ? Theme.TextSecondary : Theme.TextMuted, 590f, 429f, 160f, 20f);
         Theme.DrawText(
             g,
-            animated ? $"{_settings.Speed}%" : "Estático",
+            animated ? $"{_settings.Speed}%" : Loc.T("Estático", "Static"),
             animated ? Theme.Value : Theme.SmallStrong,
             animated ? Theme.TextPrimary : Theme.TextMuted,
             744f,
@@ -552,10 +554,10 @@ internal sealed class LightingPage : Control
 
         Icons.DrawInfo(g, new RectangleF(590f, 522f, 16f, 16f), Theme.TextMuted);
         var note = !_settings.Power
-            ? "Luzes desligadas. Ative no botão acima para aplicar o efeito."
+            ? Loc.T("Luzes desligadas. Ative no botão acima para aplicar o efeito.", "Lights are off. Use the switch above to apply the effect.")
             : animated
-                ? "O efeito continua rodando com o app aberto ou minimizado na bandeja."
-                : "Efeito estático: a placa mantém a cor sem precisar de atualizações contínuas.";
+                ? Loc.T("O efeito continua rodando com o app aberto ou minimizado na bandeja.", "The effect keeps running while the app is open or minimized to the tray.")
+                : Loc.T("Efeito estático: a placa mantém a cor sem precisar de atualizações contínuas.", "Static effect: the card keeps the color without continuous updates.");
         Theme.DrawText(g, note, Theme.Small, Theme.TextMuted, 613f, 519f, 261f, 50f, StringAlignment.Near, StringAlignment.Near, wrap: true);
 
         // Rodapé de status.
@@ -565,15 +567,15 @@ internal sealed class LightingPage : Control
         {
             case EngineStatus.Fault:
                 statusColor = Theme.Danger;
-                statusText = "Falha na comunicação — tentando reconectar…";
+                statusText = Loc.T("Falha na comunicação — tentando reconectar…", "Communication failure — trying to reconnect…");
                 break;
             case EngineStatus.Retrying:
                 statusColor = Theme.Warning;
-                statusText = "Reconectando à placa…";
+                statusText = Loc.T("Reconectando à placa…", "Reconnecting to the card…");
                 break;
             default:
                 statusColor = _settings.Power ? Theme.Success : Theme.TextMuted;
-                statusText = _settings.Power ? "Alterações aplicadas em tempo real" : "Luz desligada — efeito pausado";
+                statusText = _settings.Power ? Loc.T("Alterações aplicadas em tempo real", "Changes applied in real time") : Loc.T("Luz desligada — efeito pausado", "Lights off — effect paused");
                 break;
         }
 
@@ -589,7 +591,7 @@ internal sealed class LightingPage : Control
 
         Theme.DrawText(g, statusText, Theme.Small, _status == EngineStatus.Ok ? Theme.TextSecondary : statusColor, 22f, 604f, 440f, 20f, StringAlignment.Near, StringAlignment.Center);
 
-        const string footerNote = "Driver temporário ativo · removido ao encerrar";
+        var footerNote = Loc.T("Driver temporário ativo · removido ao encerrar", "Temporary driver active · removed on exit");
         var footerWidth = Theme.MeasureText(g, footerNote, Theme.Small).Width;
         var footerX = 896f - footerWidth - 18f;
         Icons.DrawLock(g, new RectangleF(footerX - 19f, 606f, 15f, 15f), Theme.TextDim);

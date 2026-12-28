@@ -23,7 +23,7 @@ public static class StartupManager
         }
         catch (Exception error)
         {
-            Log.Warn($"Não foi possível consultar a tarefa de inicialização: {error.Message}");
+            Log.Warn(Loc.T($"Não foi possível consultar a tarefa de inicialização: {error.Message}", $"Could not query the startup task: {error.Message}"));
             return false;
         }
     }
@@ -48,18 +48,21 @@ public static class StartupManager
             var exePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(exePath))
             {
-                error = "Não foi possível descobrir o caminho deste executável.";
+                error = Loc.T("Não foi possível descobrir o caminho deste executável.", "Could not determine the path of this executable.");
                 return false;
             }
 
             var userId = WindowsIdentity.GetCurrent().Name;
             var escapedExe = SecurityElement.Escape(exePath);
             var escapedUser = SecurityElement.Escape(userId);
+            var description = Loc.T(
+                "RGBIcraft - controle de iluminação da Intel Arc B580 iCraft",
+                "RGBIcraft - lighting control for the Intel Arc B580 iCraft");
             var xml = $"""
                        <?xml version="1.0" encoding="UTF-16"?>
                        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
                          <RegistrationInfo>
-                           <Description>RGBIcraft - controle de iluminação da Intel Arc B580 iCraft</Description>
+                           <Description>{description}</Description>
                          </RegistrationInfo>
                          <Triggers>
                            <LogonTrigger>
@@ -149,7 +152,7 @@ public static class StartupManager
             StandardErrorEncoding = Encoding.UTF8,
         };
 
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Não foi possível iniciar o schtasks.");
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException(Loc.T("Não foi possível iniciar o schtasks.", "Could not start schtasks."));
         var standardOutput = process.StandardOutput.ReadToEndAsync();
         var standardError = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(15000))
@@ -163,7 +166,7 @@ public static class StartupManager
                 // Ignora.
             }
 
-            return (-1, "Tempo esgotado ao configurar a tarefa agendada.");
+            return (-1, Loc.T("Tempo esgotado ao configurar a tarefa agendada.", "Timed out while configuring the scheduled task."));
         }
 
         return (process.ExitCode, standardOutput.GetAwaiter().GetResult() + standardError.GetAwaiter().GetResult());
@@ -174,7 +177,7 @@ public static class StartupManager
         var text = output.Trim();
         if (text.Length == 0)
         {
-            return "O Windows recusou a configuração da tarefa agendada.";
+            return Loc.T("O Windows recusou a configuração da tarefa agendada.", "Windows rejected the scheduled task configuration.");
         }
 
         return text.Length > 400 ? text[..400] : text;
